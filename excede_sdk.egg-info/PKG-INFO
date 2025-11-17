@@ -1,0 +1,26 @@
+Metadata-Version: 2.4
+Name: excede-sdk
+Version: 0.1.0
+Summary: Clean, minimal Excede SDK core (auth + HTTP + generated models)
+Author: Josh Vanderlaan
+License: Proprietary
+Project-URL: Homepage, https://example.com
+Project-URL: Repository, https://example.com/your-repo
+Requires-Python: >=3.13
+Description-Content-Type: text/markdown
+Requires-Dist: httpx<0.29,>=0.27
+Requires-Dist: pydantic<3.0,>=2.8
+Requires-Dist: pydantic-settings<3.0,>=2.4
+Requires-Dist: python-dotenv<2.0,>=1.0
+Requires-Dist: attrs<26.0,>=23.0
+Requires-Dist: python-dateutil>=2.9.0.post0
+Provides-Extra: dev
+Requires-Dist: pytest>=8.0; extra == "dev"
+Requires-Dist: pytest-asyncio>=0.23; extra == "dev"
+Requires-Dist: black>=24.0; extra == "dev"
+Requires-Dist: isort>=5.13; extra == "dev"
+Requires-Dist: mypy>=1.10; extra == "dev"
+Requires-Dist: types-requests; extra == "dev"
+Provides-Extra: api
+Requires-Dist: fastapi<0.122.0,>=0.121.0; extra == "api"
+Requires-Dist: uvicorn[standard]<0.39.0,>=0.38.0; extra == "api"

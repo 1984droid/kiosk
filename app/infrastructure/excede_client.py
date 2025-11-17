@@ -1,0 +1,379 @@
+from __future__ import annotations
+
+import logging
+from typing import Any, List
+
+from excede_sdk.client import ExcedeClient
+from excede_sdk.excede_api_client.models.db_search_criteria import DbSearchCriteria
+
+from excede_sdk.excede_api_client.models.svsls import SVSLS
+from excede_sdk.excede_api_client.models.svsls_db_search_result import SVSLSDbSearchResult
+from excede_sdk.excede_api_client.models.svslsops import SVSLSOPS
+from excede_sdk.excede_api_client.models.svslsops_db_search_result import SVSLSOPSDbSearchResult
+from excede_sdk.excede_api_client.models.svslsitm import SVSLSITM
+from excede_sdk.excede_api_client.models.svslsitm_db_search_result import SVSLSITMDbSearchResult
+from excede_sdk.excede_api_client.types import UNSET, Unset
+
+from excede_sdk.excede_api_client.models.cobrn import COBRN
+from excede_sdk.excede_api_client.models.cobrn_db_search_result import COBRNDbSearchResult
+
+from excede_sdk.excede_api_client.models.coemp import COEMP
+from excede_sdk.excede_api_client.models.coemp_db_search_result import COEMPDbSearchResult
+
+logger = logging.getLogger(__name__)
+
+
+class ExcedeGateway:
+
+    def __init__(self, client: ExcedeClient) -> None:
+        self._client = client
+        self._employee_name_cache: dict[str, str] = {}
+
+    # --- helper to normalize UNSET/None to str or None ---
+    @staticmethod
+    def _coerce_str(value) -> str | None:
+        if value is None or isinstance(value, Unset) or value is UNSET:
+            return None
+        return str(value)
+
+    def get_employee(self, emp_id: str) -> COEMP | None:
+        """
+        Fetch a single employee record by Id (COEMP).
+        """
+        if not emp_id:
+            return None
+
+        result = self._client.dispatch(
+            "excede_sdk.excede_api_client.api.employee.get_api_employee_emp_id",
+            emp_id=emp_id,
+        )
+
+        # Parsed object (what we want)
+        if isinstance(result, COEMP):
+            return result
+
+        # Some variants of dispatch may give you a dict
+        if isinstance(result, dict):
+            try:
+                return COEMP.from_dict(result)
+            except Exception as exc:  # optional extra safety
+                logger.warning("Failed to parse COEMP dict for %s: %r", emp_id, exc)
+                return None
+
+        logger.warning(
+            "Unexpected result type from employee get for %s: %r",
+            emp_id,
+            type(result),
+        )
+        logger.debug("Employee get result payload: %r", result)
+        return None
+
+    def get_employee_name(self, emp_id: str | None) -> str | None:
+        """
+        Return a display name for an employee, with a small in-memory cache.
+        """
+        if not emp_id:
+            return None
+
+        # cache hit
+        if emp_id in self._employee_name_cache:
+            return self._employee_name_cache[emp_id]
+
+        emp = self.get_employee(emp_id)
+        if not emp:
+            return None
+
+        name = (
+            self._coerce_str(emp.name)
+            or " ".join(
+                part
+                for part in (
+                    self._coerce_str(emp.name_first),
+                    self._coerce_str(emp.name_last),
+                )
+                if part
+            )
+        )
+
+        if not name:
+            name = emp_id  # last-resort fallback
+
+        self._employee_name_cache[emp_id] = name
+        return name
+
+    def search_employees(
+        self,
+        where: str = "",
+        order_by: str | None = None,
+        limit: int | None = 500,
+        skip: int | None = None,
+        includes: list[str] | None = None,
+    ) -> list[COEMP]:
+        criteria_kwargs: dict[str, Any] = {
+            "where": where,
+            "order_by": order_by if order_by is not None else UNSET,
+            "limit": limit if limit is not None else UNSET,
+            "skip": skip if skip is not None else UNSET,
+        }
+        if includes:
+            criteria_kwargs["includes"] = includes
+
+        criteria = DbSearchCriteria(**criteria_kwargs)
+
+        result = self._client.dispatch(
+            "excede_sdk.excede_api_client.api.employee.post_api_search_employee",
+            body=criteria,
+        )
+
+        if isinstance(result, COEMPDbSearchResult):
+            items = result.items
+            if isinstance(items, Unset) or items is None:
+                return []
+            return list(items)
+
+        if isinstance(result, dict):
+            raw_items = result.get("Items") or result.get("items") or []
+            rows: list[COEMP] = []
+            if isinstance(raw_items, list):
+                for obj in raw_items:
+                    if isinstance(obj, COEMP):
+                        rows.append(obj)
+                    elif isinstance(obj, dict):
+                        rows.append(COEMP.from_dict(obj))
+            return rows
+
+        logger.warning("Unexpected result type from employee search: %r", type(result))
+        logger.debug("Employee search payload: %r", result)
+        return []
+
+    # ------------------------------------------------------------------ #
+    # Headers (SVSLS) – service order header level
+    # ------------------------------------------------------------------ #
+    def search_service_order_headers(
+        self,
+        where: str,
+        includes: list[str] | None = None,
+        order_by: str | None = None,
+        limit: int | None = 200,
+        skip: int | None = None,
+    ) -> List[SVSLS]:
+        """
+        POST /api/search/service_order_header
+        """
+        criteria_kwargs: dict[str, Any] = {
+            "where": where,
+            "order_by": order_by if order_by is not None else UNSET,
+            "limit": limit if limit is not None else UNSET,
+            "skip": skip if skip is not None else UNSET,
+        }
+        if includes:
+            criteria_kwargs["includes"] = includes
+
+        criteria = DbSearchCriteria(**criteria_kwargs)
+
+        result = self._client.dispatch(
+            "excede_sdk.excede_api_client.api.service_order.post_api_search_service_order_header",
+            body=criteria,
+        )
+
+        if isinstance(result, SVSLSDbSearchResult):
+            items = result.items
+            if isinstance(items, Unset) or items is None:
+                return []
+            return list(items)
+
+        if isinstance(result, dict):
+            raw_items = result.get("Items") or result.get("items") or []
+            rows: List[SVSLS] = []
+            if isinstance(raw_items, list):
+                for obj in raw_items:
+                    if isinstance(obj, SVSLS):
+                        rows.append(obj)
+                    elif isinstance(obj, dict):
+                        rows.append(SVSLS.from_dict(obj))
+            return rows
+
+        logger.warning(
+            "Unexpected result type from service_order_header search: %r",
+            type(result),
+        )
+        logger.debug("Result payload: %r", result)
+        return []
+
+    # ------------------------------------------------------------------ #
+    # Operations (SVSLSOPS) – job/operation level
+    # ------------------------------------------------------------------ #
+    def search_service_order_operations(
+        self,
+        where: str,
+        includes: list[str] | None = None,
+        order_by: str | None = None,
+        limit: int | None = 200,
+        skip: int | None = None,
+    ) -> List[SVSLSOPS]:
+        """
+        POST /api/search/service_order_operation
+        """
+        criteria_kwargs: dict[str, Any] = {
+            "where": where,
+            "order_by": order_by if order_by is not None else UNSET,
+            "limit": limit if limit is not None else UNSET,
+            "skip": skip if skip is not None else UNSET,
+        }
+        if includes:
+            criteria_kwargs["includes"] = includes
+
+        criteria = DbSearchCriteria(**criteria_kwargs)
+
+        result = self._client.dispatch(
+            "excede_sdk.excede_api_client.api.service_order_operation.post_api_search_service_order_operation",
+            body=criteria,
+        )
+
+        if isinstance(result, SVSLSOPSDbSearchResult):
+            items = result.items
+            if isinstance(items, Unset) or items is None:
+                return []
+            return list(items)
+
+        if isinstance(result, dict):
+            raw_items = result.get("Items") or result.get("items") or []
+            rows: List[SVSLSOPS] = []
+            if isinstance(raw_items, list):
+                for obj in raw_items:
+                    if isinstance(obj, SVSLSOPS):
+                        rows.append(obj)
+                    elif isinstance(obj, dict):
+                        rows.append(SVSLSOPS.from_dict(obj))
+            return rows
+
+        logger.warning(
+            "Unexpected result type from service_order_operation search: %r",
+            type(result),
+        )
+        logger.debug("Result payload: %r", result)
+        return []
+
+    # ------------------------------------------------------------------ #
+    # Items (SVSLSITM) – line item level
+    # ------------------------------------------------------------------ #
+    def search_service_order_items(
+        self,
+        where: str,
+        includes: list[str] | None = None,
+        order_by: str | None = None,
+        limit: int | None = 200,
+        skip: int | None = None,
+    ) -> List[SVSLSITM]:
+        """
+        POST /api/search/service_order_operation_item
+        """
+        criteria_kwargs: dict[str, Any] = {
+            "where": where,
+            "order_by": order_by if order_by is not None else UNSET,
+            "limit": limit if limit is not None else UNSET,
+            "skip": skip if skip is not None else UNSET,
+        }
+        if includes:
+            criteria_kwargs["includes"] = includes
+
+        criteria = DbSearchCriteria(**criteria_kwargs)
+
+        result = self._client.dispatch(
+            "excede_sdk.excede_api_client.api.service_order_operation_item.post_api_search_service_order_operation_item",
+            body=criteria,
+        )
+
+        if isinstance(result, SVSLSITMDbSearchResult):
+            items = result.items
+            if isinstance(items, Unset) or items is None:
+                return []
+            return list(items)
+
+        if isinstance(result, dict):
+            raw_items = result.get("Items") or result.get("items") or []
+            rows: List[SVSLSITM] = []
+            if isinstance(raw_items, list):
+                for obj in raw_items:
+                    if isinstance(obj, SVSLSITM):
+                        rows.append(obj)
+                    elif isinstance(obj, dict):
+                        rows.append(SVSLSITM.from_dict(obj))
+            return rows
+
+        logger.warning(
+            "Unexpected result type from service_order_operation_item search: %r",
+            type(result),
+        )
+        logger.debug("Result payload: %r", result)
+        return []
+
+    def search_branches(
+        self,
+        where: str = "",
+        order_by: str | None = None,
+        limit: int | None = 200,
+        includes: list[str] | None = None,
+        skip: int | None = None,
+    ) -> list[COBRN]:
+        """
+        Call /api/search/branch and return a plain list[COBRN].
+
+        JSON shape (from OpenAPI):
+        {
+          "Where": "...",
+          "Includes": [...],
+          "OrderBy": "...",
+          "Limit": N,
+          "Skip": N
+        }
+
+        Response is COBRNDbSearchResult:
+        {
+          "TotalItems": ...,
+          "Items": [ { ...COBRN... }, ... ],
+          "Limit": ...,
+          "Skip": ...
+        }
+        """
+        criteria_kwargs: dict[str, Any] = {
+            "where": where,
+            "order_by": order_by if order_by is not None else UNSET,
+            "limit": limit if limit is not None else UNSET,
+            "skip": skip if skip is not None else UNSET,
+        }
+        if includes:
+            criteria_kwargs["includes"] = includes
+
+        criteria = DbSearchCriteria(**criteria_kwargs)
+
+        result: Any = self._client.dispatch(
+            "excede_sdk.excede_api_client.api.branch.post_api_search_branch",
+            body=criteria,
+        )
+
+        # Typed result
+        if isinstance(result, COBRNDbSearchResult):
+            items = result.items
+            if isinstance(items, Unset) or items is None:
+                return []
+            return list(items)
+
+        # Raw dict result (fallback from call_parsed)
+        if isinstance(result, dict):
+            # Excede tends to use "Items" (Pascal-case); be defensive
+            raw_items = result.get("Items") or result.get("items") or []
+            rows: list[COBRN] = []
+            if isinstance(raw_items, list):
+                for obj in raw_items:
+                    if isinstance(obj, COBRN):
+                        rows.append(obj)
+                    elif isinstance(obj, dict):
+                        rows.append(COBRN.from_dict(obj))
+            return rows
+
+        logger.warning(
+            "Unexpected result type from branch search: %r", type(result)
+        )
+        logger.debug("Branch search result: %r", result)
+        return []

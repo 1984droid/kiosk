@@ -1,38 +1,43 @@
+# scripts/test_auth_token.py
 """
-Quick manual test to verify settings + token retrieval.
+Test script to verify Excede /api/token auth via ExcedeClient.
 
 Usage:
-    # 1) Set up .env with EXCEDE_BASE_URL and either EXCEDE_AUTH_TOKEN
-    #    or EXCEDE_CLIENT_ID / EXCEDE_SUBJECT / EXCEDE_PASSWORD / EXCEDE_BRANCH_ID.
-    # 2) Run:
-    #       python scripts/test_token.py
+    1. Ensure .env has the correct EXCEDE_* values.
+    2. Run:
+           python -m scripts.test_auth_token
 """
 
 from __future__ import annotations
 
 import httpx
 
-from excede_sdk import Settings, ExcedeClient
+from excede_sdk import Settings, ExcedeClient, get_logger
 
 
 def main() -> None:
+    log = get_logger(__name__)
+
     settings = Settings()
-    sdk = ExcedeClient(settings)
+    log.info("Loaded Settings: %r", settings)
 
-    # 1) Just get a token
-    token = sdk.get_token()
-    print("Token (first 32 chars):", token[:32] + ("..." if len(token) > 32 else ""))
-    print("Base URL:", settings.base_url)
+    client = ExcedeClient(settings)
 
-    # 2) Optionally validate it against GET /api/token
+    # 1) Get a token via ExcedeTokenProvider
+    token = client.get_token()
+    print("Token (first 60 chars):", token[:60] + ("..." if len(token) > 60 else ""))
+
+    # 2) Validate token with GET /api/token (same as your browser did)
     url = str(settings.base_url).rstrip("/") + "/api/token"
     headers = {"Authorization": f"Bearer {token}"}
 
     print(f"Validating token with GET {url} ...")
-    with httpx.Client(verify=settings.verify_ssl, timeout=10.0) as client:
-        resp = client.get(url, headers=headers)
+    with httpx.Client(verify=settings.verify_ssl, timeout=10.0) as http_client:
+        resp = http_client.get(url, headers=headers)
 
     print("Status code:", resp.status_code)
+    print("Response JSON:", resp.json())
+
     if resp.status_code == 200:
         print("Token appears valid ✅")
     else:

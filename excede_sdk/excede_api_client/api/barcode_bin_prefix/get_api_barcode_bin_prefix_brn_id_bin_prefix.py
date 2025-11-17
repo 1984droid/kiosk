@@ -1,0 +1,156 @@
+from http import HTTPStatus
+from typing import Any
+
+import httpx
+
+from ... import errors
+from ...client import AuthenticatedClient, Client
+from ...models.psscanbinprefix import PSSCANBINPREFIX
+from ...types import Response
+
+
+def _get_kwargs(
+    brn_id: str,
+    bin_prefix: str,
+) -> dict[str, Any]:
+    _kwargs: dict[str, Any] = {
+        "method": "get",
+        "url": f"/api/barcode_bin_prefix/{brn_id}/{bin_prefix}",
+    }
+
+    return _kwargs
+
+
+def _parse_response(*, client: AuthenticatedClient | Client, response: httpx.Response) -> PSSCANBINPREFIX | None:
+    if response.status_code == 200:
+        response_200 = PSSCANBINPREFIX.from_dict(response.json())
+
+        return response_200
+
+    if client.raise_on_unexpected_status:
+        raise errors.UnexpectedStatus(response.status_code, response.content)
+    else:
+        return None
+
+
+def _build_response(*, client: AuthenticatedClient | Client, response: httpx.Response) -> Response[PSSCANBINPREFIX]:
+    return Response(
+        status_code=HTTPStatus(response.status_code),
+        content=response.content,
+        headers=response.headers,
+        parsed=_parse_response(client=client, response=response),
+    )
+
+
+def sync_detailed(
+    brn_id: str,
+    bin_prefix: str,
+    *,
+    client: AuthenticatedClient | Client,
+) -> Response[PSSCANBINPREFIX]:
+    """
+    Args:
+        brn_id (str):
+        bin_prefix (str):
+
+    Raises:
+        errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
+        httpx.TimeoutException: If the request takes longer than Client.timeout.
+
+    Returns:
+        Response[PSSCANBINPREFIX]
+    """
+
+    kwargs = _get_kwargs(
+        brn_id=brn_id,
+        bin_prefix=bin_prefix,
+    )
+
+    response = client.get_httpx_client().request(
+        **kwargs,
+    )
+
+    return _build_response(client=client, response=response)
+
+
+def sync(
+    brn_id: str,
+    bin_prefix: str,
+    *,
+    client: AuthenticatedClient | Client,
+) -> PSSCANBINPREFIX | None:
+    """
+    Args:
+        brn_id (str):
+        bin_prefix (str):
+
+    Raises:
+        errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
+        httpx.TimeoutException: If the request takes longer than Client.timeout.
+
+    Returns:
+        PSSCANBINPREFIX
+    """
+
+    return sync_detailed(
+        brn_id=brn_id,
+        bin_prefix=bin_prefix,
+        client=client,
+    ).parsed
+
+
+async def asyncio_detailed(
+    brn_id: str,
+    bin_prefix: str,
+    *,
+    client: AuthenticatedClient | Client,
+) -> Response[PSSCANBINPREFIX]:
+    """
+    Args:
+        brn_id (str):
+        bin_prefix (str):
+
+    Raises:
+        errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
+        httpx.TimeoutException: If the request takes longer than Client.timeout.
+
+    Returns:
+        Response[PSSCANBINPREFIX]
+    """
+
+    kwargs = _get_kwargs(
+        brn_id=brn_id,
+        bin_prefix=bin_prefix,
+    )
+
+    response = await client.get_async_httpx_client().request(**kwargs)
+
+    return _build_response(client=client, response=response)
+
+
+async def asyncio(
+    brn_id: str,
+    bin_prefix: str,
+    *,
+    client: AuthenticatedClient | Client,
+) -> PSSCANBINPREFIX | None:
+    """
+    Args:
+        brn_id (str):
+        bin_prefix (str):
+
+    Raises:
+        errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
+        httpx.TimeoutException: If the request takes longer than Client.timeout.
+
+    Returns:
+        PSSCANBINPREFIX
+    """
+
+    return (
+        await asyncio_detailed(
+            brn_id=brn_id,
+            bin_prefix=bin_prefix,
+            client=client,
+        )
+    ).parsed
