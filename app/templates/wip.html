@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>WIP - Department {{ department_id }}</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      margin: 0;
+      padding: 0;
+      background: #111;
+      color: #eee;
+    }
+
+    header {
+      padding: 12px 20px;
+      background: #222;
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 1.4rem;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    header .meta {
+      font-size: 0.9rem;
+      color: #aaa;
+    }
+
+    main {
+      padding: 10px 20px 30px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+      table-layout: fixed;
+    }
+
+    thead {
+      background: #333;
+      position: sticky;
+      top: 52px; /* below header */
+      z-index: 5;
+    }
+
+    th, td {
+      padding: 6px 8px;
+      border-bottom: 1px solid #333;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    th {
+      text-align: left;
+      font-weight: 600;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    tbody tr:nth-child(even) {
+      background: #181818;
+    }
+
+    tbody tr:nth-child(odd) {
+      background: #141414;
+    }
+
+    /* Highlight very old / stale jobs */
+    tr.stale-10 {
+      background: #402020;
+    }
+
+    tr.stale-20 {
+      background: #602020;
+    }
+
+    tr.stale-30 {
+      background: #802020;
+    }
+
+    .number {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tag {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .tag-warning {
+      background: #cfa600;
+      color: #111;
+    }
+
+    .tag-danger {
+      background: #e84545;
+      color: #fff;
+    }
+
+    .tag-muted {
+      background: #444;
+      color: #bbb;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>WIP – Dept {{ department_id }}</h1>
+      <div class="meta">
+        Last refresh: <span id="last-refresh">--</span>
+      </div>
+    </div>
+    <div class="meta">
+      Auto-refreshing every <span id="refresh-seconds">60</span>s
+    </div>
+  </header>
+
+  <main>
+    <table>
+      <thead>
+        <tr>
+          <th>Work Order</th>
+          <th>Date Created</th>
+          <th>Last Update</th>
+          <th>Days Since</th>
+          <th>Fleet Unit</th>
+          <th>UnitID</th>
+          <th>VIN</th>
+          <th>Customer</th>
+          <th class="number">Actual Hrs</th>
+          <th class="number">Flat Hrs</th>
+          <th>Date Promised</th>
+          <th>Open WOs (Unit)</th>
+        </tr>
+      </thead>
+      <tbody id="wip-body">
+        <tr>
+          <td colspan="12">Loading…</td>
+        </tr>
+      </tbody>
+    </table>
+  </main>
+
+  <script>
+    const departmentId = "{{ department_id }}";
+    const refreshIntervalSeconds = 600;
+    const apiKey = "your-secure-api-key-change-me-123456"; // APIKEY
+
+    document.getElementById("refresh-seconds").textContent = refreshIntervalSeconds.toString();
+
+    function formatDate(dateStr) {
+      if (!dateStr) return "";
+      const d = new Date(dateStr);
+      if (Number.isNaN(d.getTime())) return dateStr;
+      return d.toLocaleDateString(undefined, {
+        year: "2-digit",
+        month: "2-digit",
+        day: "2-digit",
+      });
+    }
+
+    function formatNumber(n, digits = 1) {
+      if (n === null || n === undefined) return "";
+      return Number(n).toFixed(digits);
+    }
+
+    function rowStaleClass(days) {
+      if (days === null || days === undefined) return "";
+      if (days >= 30) return "stale-30";
+      if (days >= 20) return "stale-20";
+      if (days >= 10) return "stale-10";
+      return "";
+    }
+
+    async function loadWip() {
+      try {
+        const res = await fetch(`/api/v1/dashboard/department/${departmentId}/jobs`, {
+          headers: apiKey ? { "x-api-key": apiKey } : {},
+        });
+
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+
+        const data = await res.json();
+        const tbody = document.getElementById("wip-body");
+        tbody.innerHTML = "";
+
+        if (!data.rows || data.rows.length === 0) {
+          const tr = document.createElement("tr");
+          const td = document.createElement("td");
+          td.colSpan = 12;
+          td.textContent = "No WIP work orders.";
+          tbody.appendChild(tr);
+          tr.appendChild(td);
+        } else {
+          for (const row of data.rows) {
+            const tr = document.createElement("tr");
+
+            const staleClass = rowStaleClass(row.days_since_last_update);
+            if (staleClass) tr.classList.add(staleClass);
+
+            const cells = [
+              row.work_order,
+              formatDate(row.date_created),
+              formatDate(row.date_last_update),
+              row.days_since_last_update ?? "",
+              row.fleet_unit_id ?? "",
+              row.unit_id ?? "",
+              row.vin ?? "",
+              row.customer_name ?? "",
+              formatNumber(row.actual_hours, 1),
+              formatNumber(row.flat_hours, 1),
+              formatDate(row.date_promised),
+              row.open_workorders_for_unit ?? 0,
+            ];
+
+            cells.forEach((value, index) => {
+              const td = document.createElement("td");
+              if (index >= 8 && index <= 10) {
+                td.classList.add("number");
+              }
+              td.textContent = value;
+              tr.appendChild(td);
+            });
+
+            tbody.appendChild(tr);
+          }
+        }
+
+        document.getElementById("last-refresh").textContent =
+          new Date().toLocaleTimeString();
+      } catch (err) {
+        console.error("Failed to load WIP", err);
+        const tbody = document.getElementById("wip-body");
+        tbody.innerHTML = "";
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = 12;
+        td.textContent = "Error loading WIP data.";
+        tbody.appendChild(tr);
+        tr.appendChild(td);
+      }
+    }
+
+    loadWip(); // initial load
+    setInterval(loadWip, refreshIntervalSeconds * 1000);
+  </script>
+</body>
+</html>

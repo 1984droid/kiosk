@@ -2,7 +2,7 @@
 import logging
 from fastapi import FastAPI
 
-from app.api.v1 import dashboard, calendar, service_orders, meta
+from app.api.v1 import dashboard, calendar, service_orders, meta,wip_page
 
 # Enable debug logging
 logging.basicConfig(level=logging.DEBUG)
@@ -35,6 +35,9 @@ def create_app() -> FastAPI:
         prefix="/api/v1/service-orders",
         tags=["service-orders"],
     )
+
+    app.include_router(dashboard.router, prefix="/api/v1/dashboard")
+    app.include_router(wip_page.router)  # no prefix -> real URL is /dashboard/department/{id}/wip
 
     return app
 

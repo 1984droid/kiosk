@@ -36,6 +36,11 @@ class ExcedeGateway:
             return None
         return str(value)
 
+    # You can later expand this with caching or more sophisticated lifecycle control
+    def build_excede_client() -> ExcedeClient:
+        settings = Settings()  # picks up EXCEDE_* from .env / environment
+        return ExcedeClient(settings)
+
     def get_employee(self, emp_id: str) -> COEMP | None:
         """
         Fetch a single employee record by Id (COEMP).

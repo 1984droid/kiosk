@@ -8,9 +8,12 @@ from excede_sdk.excede_api_client.types import Unset
 
 from app.infrastructure.excede_client import ExcedeGateway
 from app.mappers.service_orders import (
-    svsls_to_summary,
-    svslsops_to_operation_summary,
-    svslsitm_to_item_summary,
+    excede_svsls_to_header_dto,
+    header_to_summary,
+    excede_svslsops_to_operation_dto,
+    excede_svslsitm_to_item_dto,
+    operation_dto_to_summary,
+    item_dto_to_summary,
 )
 from app.schemas.service_orders import (
     ServiceOrderSummary,
@@ -30,6 +33,7 @@ class ServiceOrdersService:
     # ------------------------------------------------------------------ #
     # OPEN ORDERS (header level)
     # ------------------------------------------------------------------ #
+
     def list_open_orders(
         self,
         branch_id: str | None = None,
@@ -40,52 +44,56 @@ class ServiceOrdersService:
         Return open service orders (Posted == 0), optionally filtered by branch
         and created_from.
 
-        We now let Excede handle the "Posted" + "BrnId" filtering in the WHERE
-        so we don't depend on whatever order headers come back in.
+        We let Excede handle "Posted" + "BrnId" filtering in the WHERE.
         """
 
-        # Build WHERE for Excede
         where_parts = ['Posted eq 0']
         if branch_id:
-            # SVSLS field name is BrnId (case-sensitive)
             where_parts.append(f'BrnId eq "{branch_id}"')
 
         where = " and ".join(where_parts)
 
-        # Ask Excede only for matching headers, sorted newest first
         rows: list[SVSLS] = self._gateway.search_service_order_headers(
             where=where,
             order_by="DateOpen desc",
             limit=limit,
         )
 
-        # Branch name lookup
         branches = self._meta.get_branches()
         branch_name_by_id = {b.id: b.name for b in branches}
-
-        # Employee name lookup (for writer_id, etc.)
+        status_label_lookup = self._meta.status_label_for
         employee_name_lookup = self._meta.employee_name_for
 
         summaries: list[ServiceOrderSummary] = []
-        for r in rows:
-            brn_id = getattr(r, "brn_id", None)
-            brn_name = branch_name_by_id.get(brn_id) if brn_id else None
 
-            summary = svsls_to_summary(
-                r,
-                branch_name=brn_name,
-                employee_name_lookup=employee_name_lookup,
+        for r in rows:
+            header_dto = excede_svsls_to_header_dto(r)
+
+            brn_name = branch_name_by_id.get(header_dto.branch_id or "", None)
+            writer_name = (
+                employee_name_lookup(header_dto.emp_id_writer)
+                if header_dto.emp_id_writer
+                else None
             )
 
-            # Optional date filter in Python (based on created_datetime)
-            if created_from and summary.created_datetime:
-                if summary.created_datetime.date() < created_from:
+            summary = header_to_summary(
+                header_dto,
+                branch_name=brn_name,
+                writer_name=writer_name,
+                status_label_lookup=status_label_lookup,
+            )
+
+            if created_from and summary.dates.created:
+                if summary.dates.created.date() < created_from:
                     continue
 
             summaries.append(summary)
 
         return summaries
 
+    # ------------------------------------------------------------------ #
+    # DEBUG – raw SVSLS samples
+    # ------------------------------------------------------------------ #
 
     def debug_search_samples(
         self,
@@ -96,10 +104,10 @@ class ServiceOrdersService:
 
         cases: Dict[str, str] = {
             "no_where": "",
-            "posted_open": "Posted eq 0",
+            "posted_open": "Estimate eq 0 and Posted eq 0",
         }
         if branch_id:
-            cases["posted_open_branch"] = f'Posted eq 0 and BrnId eq "{branch_id}"'
+            cases["posted_open_branch"] = f'Estimate eq 0 and Posted eq 0 and BrnId eq "{branch_id}"'
 
         results: dict[str, Any] = {}
 
@@ -118,8 +126,9 @@ class ServiceOrdersService:
         return results
 
     # ------------------------------------------------------------------ #
-    # INTERNAL HELPERS – header + SlsId used by ops/items
+    # INTERNAL – resolve header & SlsId used by ops/items
     # ------------------------------------------------------------------ #
+
     def _find_header_by_key(self, order_key: str) -> SVSLS | None:
         """Find header row by Id or InvoiceSlsId.
 
@@ -127,7 +136,6 @@ class ServiceOrdersService:
           - Id (e.g. 'RA170002235')
           - InvoiceSlsId (e.g. 'RA170002235:01')
         """
-        # First try Id
         rows = self._gateway.search_service_order_headers(
             where=f'Id eq "{order_key}"',
             order_by=None,
@@ -136,7 +144,6 @@ class ServiceOrdersService:
         if rows:
             return rows[0]
 
-        # Fallback: InvoiceSlsId
         rows = self._gateway.search_service_order_headers(
             where=f'InvoiceSlsId eq "{order_key}"',
             order_by=None,
@@ -168,14 +175,18 @@ class ServiceOrdersService:
 
         hdr_id = getattr(header, "id", None)
         if not isinstance(hdr_id, Unset) and hdr_id:
-            if str(hdr_id) not in candidates:
-                candidates.append(str(hdr_id))
+            val = str(hdr_id)
+            if val not in candidates:
+                candidates.append(val)
 
         if order_key not in candidates:
             candidates.append(order_key)
 
         chosen_sls_id: str | None = None
         ops_summaries: list[ServiceOrderOperationSummary] = []
+
+        employee_name_lookup = self._meta.employee_name_for
+        status_label_lookup = self._meta.status_label_for
 
         for candidate in candidates:
             rows = self._gateway.search_service_order_operations(
@@ -185,11 +196,18 @@ class ServiceOrdersService:
             )
             if rows:
                 chosen_sls_id = candidate
-                ops_summaries = [svslsops_to_operation_summary(r) for r in rows]
+
+                op_dtos = [excede_svslsops_to_operation_dto(r) for r in rows]
+                ops_summaries = [
+                    operation_dto_to_summary(
+                        op,
+                        employee_name_lookup=employee_name_lookup,
+                        status_label_lookup=status_label_lookup,
+                    )
+                    for op in op_dtos
+                ]
                 break
 
-        # If nothing found, still return the first candidate so that
-        # callers can attempt item queries if they wish.
         if chosen_sls_id is None and candidates:
             chosen_sls_id = candidates[0]
 
@@ -198,6 +216,7 @@ class ServiceOrdersService:
     # ------------------------------------------------------------------ #
     # OPERATIONS (jobs)
     # ------------------------------------------------------------------ #
+
     def list_operations_for_order(
         self,
         order_key: str,
@@ -216,16 +235,14 @@ class ServiceOrdersService:
     # ------------------------------------------------------------------ #
     # ITEMS (lines)
     # ------------------------------------------------------------------ #
+
     def list_items_for_operation(
         self,
         order_key: str,
         ops_id: int,
     ) -> list[ServiceOrderItemSummary]:
-        """All items for a specific operation (order_key + OpsId).
+        """All items for a specific operation (order_key + OpsId)."""
 
-        order_key can be header Id or InvoiceSlsId. We resolve to the
-        correct SlsId before hitting SVSLSITM.
-        """
         header = self._find_header_by_key(order_key)
         if header is None:
             return []
@@ -242,16 +259,19 @@ class ServiceOrdersService:
             limit=500,
         )
 
-        return [svslsitm_to_item_summary(r) for r in rows]
+        employee_name_lookup = self._meta.employee_name_for
+        item_dtos = [excede_svslsitm_to_item_dto(r) for r in rows]
+        return [
+            item_dto_to_summary(dto, employee_name_lookup=employee_name_lookup)
+            for dto in item_dtos
+        ]
 
     def list_items_for_order(
         self,
         order_key: str,
     ) -> list[ServiceOrderItemSummary]:
-        """Convenience: all items across all operations for a given order.
+        """All items across all operations for a given order."""
 
-        order_key can be header Id or InvoiceSlsId.
-        """
         header = self._find_header_by_key(order_key)
         if header is None:
             return []
@@ -260,43 +280,56 @@ class ServiceOrdersService:
         if not sls_id:
             return []
 
-        # We can simply filter SVSLSITM by SlsId and then group by OpsId
         rows = self._gateway.search_service_order_items(
             where=f'SlsId eq "{sls_id}"',
             order_by="OpsId, Id",
             limit=1000,
         )
 
-        return [svslsitm_to_item_summary(r) for r in rows]
+        employee_name_lookup = self._meta.employee_name_for
+        item_dtos = [excede_svslsitm_to_item_dto(r) for r in rows]
+        return [
+            item_dto_to_summary(dto, employee_name_lookup=employee_name_lookup)
+            for dto in item_dtos
+        ]
 
     # ------------------------------------------------------------------ #
     # FULL DETAIL VIEW
     # ------------------------------------------------------------------ #
+
     def get_order_detail(
         self,
         order_key: str,
     ) -> ServiceOrderDetail | None:
         """Full detail for a single service order (header + ops + items)."""
 
-        # 1) Header
         header = self._find_header_by_key(order_key)
         if header is None:
             return None
 
-        # 1a) Branch lookup (id -> name), same idea as list_open_orders
         branches = self._meta.get_branches()
         branch_name_by_id = {b.id: b.name for b in branches}
+        employee_name_lookup = self._meta.employee_name_for
+        status_label_lookup = self._meta.status_label_for
 
-        brn_id = getattr(header, "brn_id", None)
-        brn_name = branch_name_by_id.get(brn_id) if brn_id else None
+        header_dto = excede_svsls_to_header_dto(header)
 
-        # Build header summary with branch_name
-        header_summary = svsls_to_summary(header, branch_name=brn_name)
+        brn_name = branch_name_by_id.get(header_dto.branch_id or "", None)
+        writer_name = (
+            employee_name_lookup(header_dto.emp_id_writer)
+            if header_dto.emp_id_writer
+            else None
+        )
 
-        # 2) Operations + which SlsId they use
+        header_summary = header_to_summary(
+            header_dto,
+            branch_name=brn_name,
+            writer_name=writer_name,
+            status_label_lookup=status_label_lookup,
+        )
+
         ops, sls_id = self._resolve_ops_for_header(header, order_key)
 
-        # 3) Items (if we have a usable SlsId)
         items: list[ServiceOrderItemSummary] = []
         if sls_id:
             itm_rows = self._gateway.search_service_order_items(
@@ -304,9 +337,12 @@ class ServiceOrdersService:
                 order_by="OpsId, Id",
                 limit=1000,
             )
-            items = [svslsitm_to_item_summary(r) for r in itm_rows]
+            item_dtos = [excede_svslsitm_to_item_dto(r) for r in itm_rows]
+            items = [
+                item_dto_to_summary(dto, employee_name_lookup=employee_name_lookup)
+                for dto in item_dtos
+            ]
 
-        # 4) Group items by (sls_id, ops_id)
         items_by_key: dict[tuple[str, int], list[ServiceOrderItemSummary]] = {}
         for item in items:
             if item.sls_id is None or item.ops_id is None:
@@ -314,7 +350,6 @@ class ServiceOrdersService:
             key = (item.sls_id, item.ops_id)
             items_by_key.setdefault(key, []).append(item)
 
-        # 5) Build operations-with-items
         ops_with_items: list[ServiceOrderOperationWithItems] = []
         for op in ops:
             if op.sls_id is None or op.ops_id is None:
@@ -327,9 +362,7 @@ class ServiceOrdersService:
                 )
             )
 
-        # 6) Compose final detail
         return ServiceOrderDetail(
             header=header_summary,
             operations=ops_with_items,
         )
-
