@@ -1,0 +1,20 @@
+{
+  "customer_fees": {
+    "100106": {
+      "payment_fee_rate": 0.027,
+      "ai_transaction_fee": 0.95,
+      "description": "Asplundh - 2.70% electronic payment fee"
+    },
+    "10725": {
+      "payment_fee_rate": 0.0435,
+      "ai_transaction_fee": 0.95,
+      "description": "Beacon - 4.35% electronic payment fee"
+    }
+  },
+  "default": {
+    "payment_fee_rate": 0.0435,
+    "ai_transaction_fee": 0.95,
+    "description": "Default fee rates for customers not listed above"
+  },
+  "description": "Customer-specific payment fee configuration. Each customer can have different electronic payment fee rates."
+}

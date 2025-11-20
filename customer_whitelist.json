@@ -1,0 +1,16 @@
+{
+  "customer_ids": [
+    "10725",
+    "100106"
+  ],
+  "customer_client_map": {
+    "100106": 1141346,
+    "10725": 1259335
+  },
+  "customer_client_name_map": {
+    "100106": "Asplundh",
+    "10725": "Beacon"
+  },
+  "description": "List of Excede customer IDs that should be synced with AutoIntegrate",
+  "mapping_description": "Map of Excede customer ID -> AutoIntegrate client ID and client name"
+}

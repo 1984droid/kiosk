@@ -18,10 +18,12 @@
       background: #222;
       display: flex;
       justify-content: space-between;
-      align-items: baseline;
+      align-items: center;
       position: sticky;
       top: 0;
       z-index: 10;
+      min-height: 60px;
+      gap: 20px;
     }
 
     header h1 {
@@ -36,6 +38,44 @@
       color: #aaa;
     }
 
+    .metrics {
+      display: flex;
+      gap: 20px;
+      flex-wrap: wrap;
+      align-items: center;
+      flex: 1;
+      justify-content: center;
+    }
+
+    .metric-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .metric-label {
+      font-size: 0.7rem;
+      color: #888;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .metric-value {
+      font-size: 1.3rem;
+      font-weight: 600;
+      color: #fff;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .metric-value.positive {
+      color: #4ade80;
+    }
+
+    .metric-value.negative {
+      color: #ef4444;
+    }
+
     main {
       padding: 10px 20px 30px;
     }
@@ -47,27 +87,62 @@
       table-layout: fixed;
     }
 
+    /* Column widths */
+    th:nth-child(1), td:nth-child(1) { width: 90px; }  /* Work Order */
+    th:nth-child(2), td:nth-child(2) { width: 85px; }  /* Date Created */
+    th:nth-child(3), td:nth-child(3) { width: 65px; }  /* Days Since Last Update */
+    th:nth-child(4), td:nth-child(4) { width: 95px; }  /* Date Promised */
+    th:nth-child(5), td:nth-child(5) { width: 70px; }  /* Days Until Due */
+    th:nth-child(6), td:nth-child(6) { width: 95px; }  /* Fleet Unit */
+    th:nth-child(7), td:nth-child(7) { width: 90px; }  /* VIN (last 8) */
+    th:nth-child(8), td:nth-child(8) { width: auto; }  /* Customer (flexible) */
+    th:nth-child(9), td:nth-child(9) { width: 70px; }  /* Actual Hrs */
+    th:nth-child(10), td:nth-child(10) { width: 70px; } /* Flat Hrs */
+    th:nth-child(11), td:nth-child(11) { width: 60px; } /* Techs */
+    th:nth-child(12), td:nth-child(12) { width: 90px; } /* Open WOs */
+    th:nth-child(13), td:nth-child(13) { width: 90px; } /* Parts */
+
     thead {
       background: #333;
+    }
+
+    thead tr {
+      background: #333;
+    }
+
+    /* Make individual header cells sticky */
+    thead th {
+      background: #333;
+      position: -webkit-sticky; /* Safari */
       position: sticky;
-      top: 52px; /* below header */
-      z-index: 5;
-    }
-
-    th, td {
-      padding: 6px 8px;
-      border-bottom: 1px solid #333;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    th {
-      text-align: left;
+      top: 60px; /* Match page header height */
+      z-index: 100;
+      padding: 12px 8px;  /* More vertical padding for two-line headers */
+      text-align: center;  /* Center align headers */
       font-weight: 600;
       font-size: 0.8rem;
       text-transform: uppercase;
       letter-spacing: 0.04em;
+      white-space: normal;  /* Allow wrapping in headers */
+      word-break: break-word;  /* Break words if needed */
+      line-height: 1.3;  /* Better line spacing for wrapped text */
+      vertical-align: middle;  /* Center vertically */
+      border-bottom: 1px solid #333;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3); /* Shadow when floating */
+    }
+
+    th, td {
+      border-bottom: 1px solid #333;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    td {
+      padding: 6px 8px;
+      white-space: nowrap;  /* Keep data cells on one line */
+      text-align: center;  /* Center align data cells */
     }
 
     tbody tr:nth-child(even) {
@@ -129,29 +204,61 @@
         Last refresh: <span id="last-refresh">--</span>
       </div>
     </div>
+    <div class="metrics">
+      <div class="metric-item">
+        <span class="metric-label">Jobs:</span>
+        <span id="metric-jobs" class="metric-value">--</span>
+      </div>
+      <div class="metric-item">
+        <span class="metric-label">Flat Hrs:</span>
+        <span id="metric-flat" class="metric-value">--</span>
+      </div>
+      <div class="metric-item">
+        <span class="metric-label">Actual Hrs:</span>
+        <span id="metric-actual" class="metric-value">--</span>
+      </div>
+      <div class="metric-item">
+        <span class="metric-label">Live Hrs:</span>
+        <span id="metric-live" class="metric-value">--</span>
+      </div>
+      <div class="metric-item">
+        <span class="metric-label">Variance:</span>
+        <span id="metric-variance" class="metric-value">--</span>
+      </div>
+      <div class="metric-item">
+        <span class="metric-label">Efficiency:</span>
+        <span id="metric-efficiency" class="metric-value">--</span>
+      </div>
+      <div class="metric-item">
+        <span class="metric-label">Active Techs:</span>
+        <span id="metric-techs" class="metric-value">--</span>
+      </div>
+    </div>
     <div class="meta">
-      Auto-refreshing every <span id="refresh-seconds">60</span>s
+      Auto-refreshing every <span id="refresh-seconds">3600</span>s
     </div>
   </header>
 
   <main>
     <table>
-      <thead>
-        <tr>
-          <th>Work Order</th>
-          <th>Date Created</th>
-          <th>Last Update</th>
-          <th>Days Since</th>
-          <th>Fleet Unit</th>
-          <th>UnitID</th>
-          <th>VIN</th>
-          <th>Customer</th>
-          <th class="number">Actual Hrs</th>
-          <th class="number">Flat Hrs</th>
-          <th>Date Promised</th>
-          <th>Open WOs (Unit)</th>
-        </tr>
-      </thead>
+        <thead>
+          <tr>
+            <th>Work<br>Order</th>
+            <th>Date<br>Created</th>
+            <th>Days Since<br>Update</th>
+            <th>Date<br>Promised</th>
+            <th>Days Until<br>Promised</th>
+            <th>Fleet<br>Unit</th>
+            <th>Last 8<br>of VIN</th>
+            <th>Customer<br>Name</th>
+            <th>Actual<br>Hrs</th>
+            <th>Bid Hrs<br>(Flat Hrs)</th>
+            <th># of<br>Techs</th>
+            <th>Open WOs<br>for Unit</th>
+            <th>Parts<br>Availability</th>
+          </tr>
+        </thead>
+
       <tbody id="wip-body">
         <tr>
           <td colspan="12">Loading…</td>
@@ -160,12 +267,30 @@
     </table>
   </main>
 
-  <script>
-    const departmentId = "{{ department_id }}";
-    const refreshIntervalSeconds = 600;
-    const apiKey = "your-secure-api-key-change-me-123456"; // APIKEY
+<script>
+  window.addEventListener("load", () => {
+    console.log("WIP dashboard script starting…");
 
-    document.getElementById("refresh-seconds").textContent = refreshIntervalSeconds.toString();
+    const departmentId = "{{ department_id }}";
+    const refreshIntervalSeconds = 3600;
+
+    // If you’re injecting api_key from the backend:
+    // const apiKey = "{{ api_key }}";
+    // For now, you can also just hardcode the dev key:
+    const apiKey = "{{ api_key }}";
+
+    const lastRefreshEl = document.getElementById("last-refresh");
+    const refreshSecondsEl = document.getElementById("refresh-seconds");
+    const tbody = document.getElementById("wip-body");
+
+    if (!tbody) {
+      console.error("Could not find #wip-body element");
+      return;
+    }
+
+    if (refreshSecondsEl) {
+      refreshSecondsEl.textContent = refreshIntervalSeconds.toString();
+    }
 
     function formatDate(dateStr) {
       if (!dateStr) return "";
@@ -180,7 +305,26 @@
 
     function formatNumber(n, digits = 1) {
       if (n === null || n === undefined) return "";
-      return Number(n).toFixed(digits);
+      const num = Number(n);
+      if (Number.isNaN(num)) return "";
+      return num.toFixed(digits);
+    }
+
+    function last8Chars(str) {
+      if (!str) return "";
+      return str.length > 8 ? str.slice(-8) : str;
+    }
+
+    function daysUntil(dateStr) {
+      if (!dateStr) return "";
+      const d = new Date(dateStr);
+      if (Number.isNaN(d.getTime())) return "";
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      d.setHours(0, 0, 0, 0);
+      const diffMs = d - today;
+      const diffDays = Math.round(diffMs / (1000 * 60 * 60 * 24));
+      return diffDays;
     }
 
     function rowStaleClass(days) {
@@ -192,54 +336,99 @@
     }
 
     async function loadWip() {
+      console.log("Loading WIP data for department", departmentId);
       try {
         const res = await fetch(`/api/v1/dashboard/department/${departmentId}/jobs`, {
           headers: apiKey ? { "x-api-key": apiKey } : {},
         });
+
+        console.log("WIP response status:", res.status);
 
         if (!res.ok) {
           throw new Error(`HTTP ${res.status}`);
         }
 
         const data = await res.json();
-        const tbody = document.getElementById("wip-body");
+        console.log("WIP data:", data);
+
+        // Update metrics in header
+        if (data.metrics) {
+          const m = data.metrics;
+          document.getElementById("metric-jobs").textContent = m.total_jobs || 0;
+          document.getElementById("metric-flat").textContent = formatNumber(m.total_flat_hours, 1);
+          document.getElementById("metric-actual").textContent = formatNumber(m.total_actual_hours, 1);
+          document.getElementById("metric-live").textContent = formatNumber(m.total_live_hours, 1);
+
+          // Variance: positive = over budget (red), negative = under budget (green)
+          const varianceEl = document.getElementById("metric-variance");
+          const variance = m.variance_hours || 0;
+          varianceEl.textContent = (variance > 0 ? "+" : "") + formatNumber(variance, 1);
+          varianceEl.classList.remove("positive", "negative");
+          if (variance > 0) {
+            varianceEl.classList.add("negative"); // Over budget is red
+          } else if (variance < 0) {
+            varianceEl.classList.add("positive"); // Under budget is green
+          }
+
+          // Efficiency: > 100% is good (green), < 100% is bad (red)
+          const efficiencyEl = document.getElementById("metric-efficiency");
+          const efficiency = m.efficiency_percentage || 0;
+          efficiencyEl.textContent = formatNumber(efficiency, 0) + "%";
+          efficiencyEl.classList.remove("positive", "negative");
+          if (efficiency >= 100) {
+            efficiencyEl.classList.add("positive");
+          } else if (efficiency > 0) {
+            efficiencyEl.classList.add("negative");
+          }
+
+          document.getElementById("metric-techs").textContent = m.active_techs || 0;
+        }
+
         tbody.innerHTML = "";
 
         if (!data.rows || data.rows.length === 0) {
           const tr = document.createElement("tr");
           const td = document.createElement("td");
-          td.colSpan = 12;
+          td.colSpan = 13; // match number of columns in the header
           td.textContent = "No WIP work orders.";
-          tbody.appendChild(tr);
           tr.appendChild(td);
+          tbody.appendChild(tr);
         } else {
           for (const row of data.rows) {
             const tr = document.createElement("tr");
 
             const staleClass = rowStaleClass(row.days_since_last_update);
             if (staleClass) tr.classList.add(staleClass);
+            if (row.waiting_for_parts) tr.classList.add("waiting-parts");
 
             const cells = [
-              row.work_order,
-              formatDate(row.date_created),
-              formatDate(row.date_last_update),
-              row.days_since_last_update ?? "",
-              row.fleet_unit_id ?? "",
-              row.unit_id ?? "",
-              row.vin ?? "",
-              row.customer_name ?? "",
-              formatNumber(row.actual_hours, 1),
-              formatNumber(row.flat_hours, 1),
-              formatDate(row.date_promised),
-              row.open_workorders_for_unit ?? 0,
+              row.work_order,                            // 0: Work Order
+              formatDate(row.date_created),              // 1: Date Created
+              row.days_since_last_update ?? "",          // 2: Days Since
+              formatDate(row.date_promised),             // 3: Date Promised
+              daysUntil(row.date_promised),              // 4: Days Until
+              row.fleet_unit_id ?? "",                   // 5: Fleet Unit
+              last8Chars(row.vin),                       // 6: VIN (last 8)
+              row.customer_name ?? "",                   // 7: Customer
+              formatNumber(row.actual_hours, 1),         // 8: Actual Hrs
+              formatNumber(row.flat_hours, 1),           // 9: Flat Hrs
+              row.labor_tech_count ?? 0,                 // 10: Techs
+              row.open_workorders_for_unit ?? 0,         // 11: Open WOs
+              row.waiting_for_parts ? "Backorder" : "",  // 12: Parts
             ];
 
             cells.forEach((value, index) => {
               const td = document.createElement("td");
-              if (index >= 8 && index <= 10) {
-                td.classList.add("number");
+
+              if (index === 12 && row.waiting_for_parts) {
+                const span = document.createElement("span");
+                span.classList.add("tag", "tag-warning");
+                span.textContent = "Backorder";
+                td.appendChild(span);
+              } else {
+                td.textContent = value;
               }
-              td.textContent = value;
+
               tr.appendChild(td);
             });
 
@@ -247,23 +436,26 @@
           }
         }
 
-        document.getElementById("last-refresh").textContent =
-          new Date().toLocaleTimeString();
+        if (lastRefreshEl) {
+          lastRefreshEl.textContent = new Date().toLocaleTimeString();
+        }
       } catch (err) {
-        console.error("Failed to load WIP", err);
-        const tbody = document.getElementById("wip-body");
+        console.error("Failed to load WIP:", err);
         tbody.innerHTML = "";
         const tr = document.createElement("tr");
         const td = document.createElement("td");
-        td.colSpan = 12;
+        td.colSpan = 13;
         td.textContent = "Error loading WIP data.";
-        tbody.appendChild(tr);
         tr.appendChild(td);
+        tbody.appendChild(tr);
       }
     }
 
-    loadWip(); // initial load
+    // Initial load + auto-refresh
+    loadWip();
     setInterval(loadWip, refreshIntervalSeconds * 1000);
-  </script>
+  });
+</script>
+
 </body>
 </html>
