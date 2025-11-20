@@ -296,7 +296,7 @@ def operation_dto_to_summary(
         cause=op.cause,
         correction=op.correction,
         staff=ServiceOrderOperationStaff(
-            tech_id=op.emp_id,
+            emp_update=op.emp_id,
             tech_name=tech_name,
             advisor_id=op.emp_id_spn,
             advisor_name=advisor_name,

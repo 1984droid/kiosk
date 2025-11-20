@@ -4,34 +4,47 @@ from datetime import datetime, date
 from typing import Optional
 
 class WipRow(BaseModel):
-    # Core identifiers
-    work_order: str                 # RO / SLS id
+    work_order: str
     branch_id: str
-    unit_id: str | None = None      # your "unitid" (NOT fleet_unit_id)
+
+    # used internally to compute open_workorders_for_unit
+    unit_id: str | None = None
+
     vin: str | None = None
     fleet_unit_id: str | None = None
 
-    # Customer / basic info
     customer_name: str | None = None
 
-    # Dates / aging
     date_created: date | None = None
     date_last_update: date | None = None
     days_since_last_update: int | None = None
     date_promised: date | None = None
 
-    # Hours
     actual_hours: float = 0.0
     flat_hours: float = 0.0
 
-    # Extra flags / derived metrics
+    # NEW-ish
+    labor_tech_count: int = 0
+
     waiting_for_parts: bool = False
-    open_workorders_for_unit: int = 0  # across ALL branches
+    open_workorders_for_unit: int = 0
+
+
+class WipDashboardMetrics(BaseModel):
+    """Aggregated metrics for WIP dashboard"""
+    total_jobs: int = 0
+    total_flat_hours: float = 0.0
+    total_actual_hours: float = 0.0
+    total_live_hours: float = 0.0  # Currently being worked on
+    variance_hours: float = 0.0  # actual - flat (positive = over)
+    efficiency_percentage: float = 0.0  # (flat/actual) * 100
+    active_techs: int = 0  # Currently punched in
 
 
 class WipDashboard(BaseModel):
     branch_id: str | None
     as_of: datetime
+    metrics: WipDashboardMetrics
     rows: list[WipRow]
 
 class StatusCounts(BaseModel):

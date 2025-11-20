@@ -19,6 +19,8 @@ from excede_sdk.excede_api_client.models.cobrn_db_search_result import COBRNDbSe
 
 from excede_sdk.excede_api_client.models.coemp import COEMP
 from excede_sdk.excede_api_client.models.coemp_db_search_result import COEMPDbSearchResult
+from excede_sdk.excede_api_client.models.coemplbr import COEMPLBR
+from excede_sdk.excede_api_client.models.coemplbr_db_search_result import COEMPLBRDbSearchResult
 
 logger = logging.getLogger(__name__)
 
@@ -150,6 +152,88 @@ class ExcedeGateway:
         logger.warning("Unexpected result type from employee search: %r", type(result))
         logger.debug("Employee search payload: %r", result)
         return []
+
+    def search_employee_punches(
+        self,
+        where: str = "",
+        order_by: str | None = None,
+        limit: int | None = 500,
+        skip: int | None = None,
+    ) -> list[COEMPLBR]:
+        """
+        POST /api/search/employee_punch (DB search for COEMPLBR)
+
+        JSON shape (based on COEMPLBRDbSearchResult):
+        {
+          "TotalItems": ...,
+          "Items": [ { ...COEMPLBR... }, ... ],
+          "Limit": ...,
+          "Skip": ...
+        }
+        """
+        criteria_kwargs: dict[str, Any] = {
+            "where": where,
+            "order_by": order_by if order_by is not None else UNSET,
+            "limit": limit if limit is not None else UNSET,
+            "skip": skip if skip is not None else UNSET,
+        }
+
+        criteria = DbSearchCriteria(**criteria_kwargs)
+
+        # NOTE: verify this dispatch string against your generated client.
+        result = self._client.dispatch(
+            "excede_sdk.excede_api_client.api.employee_punch.post_api_search_employee_punch",
+            body=criteria,
+        )
+
+        if isinstance(result, COEMPLBRDbSearchResult):
+            items = result.items
+            if isinstance(items, Unset) or items is None:
+                return []
+            return list(items)
+
+        if isinstance(result, dict):
+            raw_items = result.get("Items") or result.get("items") or []
+            rows: list[COEMPLBR] = []
+            if isinstance(raw_items, list):
+                for obj in raw_items:
+                    if isinstance(obj, COEMPLBR):
+                        rows.append(obj)
+                    elif isinstance(obj, dict):
+                        rows.append(COEMPLBR.from_dict(obj))
+            return rows
+
+        logger.warning(
+            "Unexpected result type from employee_punch search: %r",
+            type(result),
+        )
+        logger.debug("Result payload: %r", result)
+        return []
+
+    def get_punches_for_item_ids(
+        self,
+        item_ids: list[int],
+    ) -> dict[int, list[COEMPLBR]]:
+        """
+        Return punches grouped by ParentItmId for the given SVSLSITM ids.
+        """
+        if not item_ids:
+            return {}
+
+        id_list = ",".join(str(i) for i in item_ids)
+        where = f"ParentItmId in ({id_list})"
+
+        punches = self.search_employee_punches(where=where, limit=5000)
+        by_parent: dict[int, list[COEMPLBR]] = {}
+
+        for punch in punches:
+            parent_id = punch.parent_itm_id
+            if isinstance(parent_id, Unset) or parent_id is None:
+                continue
+            parent_id = int(parent_id)
+            by_parent.setdefault(parent_id, []).append(punch)
+
+        return by_parent
 
     # ------------------------------------------------------------------ #
     # Headers (SVSLS) – service order header level

@@ -32,7 +32,7 @@ def _get_kwargs(
 def _parse_response(*, client: AuthenticatedClient | Client, response: httpx.Response) -> list[RPTACITM] | None:
     if response.status_code == 200:
         response_200 = []
-        _response_200 = response.text
+        _response_200 = response.json()
         for response_200_item_data in _response_200:
             response_200_item = RPTACITM.from_dict(response_200_item_data)
 

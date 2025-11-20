@@ -7,6 +7,7 @@ from app.core.security import get_api_key
 from app.deps import get_dashboard_service
 from app.schemas.dashboard import DashboardSummary, WipDashboard
 from app.services.dashboard_service import DashboardService
+from app.schemas.labor import WorkOrderLaborSummary
 
 router = APIRouter(dependencies=[Depends(get_api_key)])
 
@@ -26,3 +27,11 @@ def get_department_wip(
 ) -> WipDashboard:
     # We’re treating department_id as the branch_id filter for WIP
     return service.get_service_wip(branch_id=department_id)
+
+
+@router.get("/workorders/{work_order}/labor", response_model=WorkOrderLaborSummary)
+def get_workorder_labor(
+    work_order: str,
+    service: DashboardService = Depends(get_dashboard_service),
+) -> WorkOrderLaborSummary:
+    return service.get_work_order_labor(sls_id=work_order)

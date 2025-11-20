@@ -14,5 +14,6 @@ async def wip_page(request: Request, department_id: str):
         {
             "request": request,
             "department_id": department_id,
+            "api_key": "your-secure-api-key-change-me-123456",
         },
     )
