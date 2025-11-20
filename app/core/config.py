@@ -27,7 +27,20 @@ class ApiSettings(BaseSettings):
     
     # Timeouts
     request_timeout: int = 30
-    
+
+    # SMTP Email Settings (for WIP reports)
+    smtp_host: str = "smtp.office365.com"
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_tls: bool = True
+
+    # WIP Report Settings
+    wip_sender_name: str = "WIP Reports"
+    wip_subject_template: str = "Branch {brn} Work-in-Progress"
+    wip_body_template: str = "Attached is the latest WIP PDF for branch {brn}."
+    wip_prepared_by: str = "Josh Vanderlaan"
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_prefix="API_",

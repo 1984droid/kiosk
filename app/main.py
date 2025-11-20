@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api.v1 import dashboard, calendar, service_orders, meta, wip_page, batch_ro
+from app.api.v1 import dashboard, calendar, service_orders, meta, wip_page, batch_ro, wip
 from app.core.config import get_api_settings
 
 # Configure logging
@@ -119,6 +119,12 @@ def create_app() -> FastAPI:
         batch_ro.router,
         prefix="/api/v1/batch-ro",
         tags=["batch-ro"],
+    )
+
+    app.include_router(
+        wip.router,
+        prefix="/api/v1/wip",
+        tags=["wip"],
     )
 
     # WIP page router (UI)
