@@ -39,12 +39,19 @@ class ServiceOrdersService:
         branch_id: str | None = None,
         created_from: date | None = None,
         limit: int = 200,
+        fetch_all: bool = False,
     ) -> List[ServiceOrderSummary]:
         """
         Return open service orders (Posted == 0), optionally filtered by branch
         and created_from.
 
         We let Excede handle "Posted" + "BrnId" filtering in the WHERE.
+
+        Args:
+            branch_id: Optional branch filter
+            created_from: Optional date filter
+            limit: Maximum number of results (when fetch_all=False)
+            fetch_all: If True, fetch all results across multiple pages ignoring limit
         """
 
         where_parts = ['Posted eq 0']
@@ -57,6 +64,7 @@ class ServiceOrdersService:
             where=where,
             order_by="DateOpen desc",
             limit=limit,
+            fetch_all=fetch_all,
         )
 
         branches = self._meta.get_branches()

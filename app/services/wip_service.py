@@ -3,7 +3,7 @@
 WIP (Work In Progress) Report Service
 
 Generates WIP reports by fetching open service orders, transforming them
-into summary format, and preparing them for PDF generation and email delivery.
+into summary format, and preparing them for PDF generation and email delivery
 """
 
 from __future__ import annotations
@@ -40,6 +40,7 @@ class WIPService:
         self,
         branch_id: str | None = None,
         limit: int = 500,
+        fetch_all: bool = False,
     ) -> list[dict[str, Any]]:
         """
         Fetch open service orders as JSON summaries for WIP reporting
@@ -48,12 +49,18 @@ class WIPService:
         - Id, DateCreate, DaysSinceUpdate, FleetUntId, Vin, CusName
         - HrsActual, HrsFlat, UniqueEmpIdLbr, AmtSubtotal, AmtParts, AmtLabor
         - BrnId, DateInvoice, SlsTypId
+
+        Args:
+            branch_id: Optional branch filter
+            limit: Maximum number of results (when fetch_all=False)
+            fetch_all: If True, fetch ALL open orders using pagination
         """
         # Get open orders from service
         summaries = self._service_orders.list_open_orders(
             branch_id=branch_id,
             created_from=None,
             limit=limit,
+            fetch_all=fetch_all,
         )
 
         # Transform to WIP format
@@ -106,15 +113,21 @@ class WIPService:
         self,
         branch_id: str | None = None,
         limit: int = 500,
+        fetch_all: bool = False,
     ) -> list[dict[str, Any]]:
         """
         Fetch open orders with accurate tech counts (slower - fetches items)
 
         This is more accurate but slower as it requires fetching items for each order.
         Use fetch_open_orders_summary() for faster results with estimated tech counts.
+
+        Args:
+            branch_id: Optional branch filter
+            limit: Maximum number of results (when fetch_all=False)
+            fetch_all: If True, fetch ALL open orders using pagination
         """
         # Get basic summaries first
-        rows = self.fetch_open_orders_summary(branch_id=branch_id, limit=limit)
+        rows = self.fetch_open_orders_summary(branch_id=branch_id, limit=limit, fetch_all=fetch_all)
 
         # Now fetch items for each to get accurate tech counts
         for row in rows:

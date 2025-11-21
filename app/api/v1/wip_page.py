@@ -7,10 +7,16 @@ templates = Jinja2Templates(directory="app/templates")
 
 router = APIRouter()
 
-@router.get("/dashboard/department/{department_id}/wip", response_class=HTMLResponse)
-async def wip_page(request: Request, department_id: str):
+@router.get("/dashboard/department/{department_id}/dwip", response_class=HTMLResponse)
+async def dwip_page(request: Request, department_id: str):
+    """
+    DWIP (Digital Work In Progress) Dashboard Page
+
+    Digital version of WIP reports with real-time updates.
+    For print version, use /api/v1/wip/generate or /api/v1/wip/download endpoints.
+    """
     return templates.TemplateResponse(
-        "wip.html",
+        "dwip.html",
         {
             "request": request,
             "department_id": department_id,

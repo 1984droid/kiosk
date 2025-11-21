@@ -245,49 +245,119 @@ class ExcedeGateway:
         order_by: str | None = None,
         limit: int | None = 200,
         skip: int | None = None,
+        fetch_all: bool = False,
     ) -> List[SVSLS]:
         """
         POST /api/search/service_order_header
+
+        Args:
+            where: OData-style WHERE clause
+            includes: Optional list of navigation properties to include
+            order_by: Optional ORDER BY clause
+            limit: Maximum number of results per page (default 200)
+            skip: Number of results to skip
+            fetch_all: If True, automatically paginate to fetch all results
         """
-        criteria_kwargs: dict[str, Any] = {
-            "where": where,
-            "order_by": order_by if order_by is not None else UNSET,
-            "limit": limit if limit is not None else UNSET,
-            "skip": skip if skip is not None else UNSET,
-        }
-        if includes:
-            criteria_kwargs["includes"] = includes
+        if not fetch_all:
+            # Single request mode (legacy behavior)
+            criteria_kwargs: dict[str, Any] = {
+                "where": where,
+                "order_by": order_by if order_by is not None else UNSET,
+                "limit": limit if limit is not None else UNSET,
+                "skip": skip if skip is not None else UNSET,
+            }
+            if includes:
+                criteria_kwargs["includes"] = includes
 
-        criteria = DbSearchCriteria(**criteria_kwargs)
+            criteria = DbSearchCriteria(**criteria_kwargs)
 
-        result = self._client.dispatch(
-            "excede_sdk.excede_api_client.api.service_order.post_api_search_service_order_header",
-            body=criteria,
-        )
+            result = self._client.dispatch(
+                "excede_sdk.excede_api_client.api.service_order.post_api_search_service_order_header",
+                body=criteria,
+            )
 
-        if isinstance(result, SVSLSDbSearchResult):
-            items = result.items
-            if isinstance(items, Unset) or items is None:
-                return []
-            return list(items)
+            if isinstance(result, SVSLSDbSearchResult):
+                items = result.items
+                if isinstance(items, Unset) or items is None:
+                    return []
+                return list(items)
 
-        if isinstance(result, dict):
-            raw_items = result.get("Items") or result.get("items") or []
-            rows: List[SVSLS] = []
-            if isinstance(raw_items, list):
-                for obj in raw_items:
-                    if isinstance(obj, SVSLS):
-                        rows.append(obj)
-                    elif isinstance(obj, dict):
-                        rows.append(SVSLS.from_dict(obj))
-            return rows
+            if isinstance(result, dict):
+                raw_items = result.get("Items") or result.get("items") or []
+                rows: List[SVSLS] = []
+                if isinstance(raw_items, list):
+                    for obj in raw_items:
+                        if isinstance(obj, SVSLS):
+                            rows.append(obj)
+                        elif isinstance(obj, dict):
+                            rows.append(SVSLS.from_dict(obj))
+                return rows
 
-        logger.warning(
-            "Unexpected result type from service_order_header search: %r",
-            type(result),
-        )
-        logger.debug("Result payload: %r", result)
-        return []
+            logger.warning(
+                "Unexpected result type from service_order_header search: %r",
+                type(result),
+            )
+            logger.debug("Result payload: %r", result)
+            return []
+
+        # Pagination mode - fetch all results
+        all_rows: List[SVSLS] = []
+        page_size = limit if limit and limit > 0 else 200
+        current_skip = skip if skip else 0
+
+        while True:
+            criteria_kwargs: dict[str, Any] = {
+                "where": where,
+                "order_by": order_by if order_by is not None else UNSET,
+                "limit": page_size,
+                "skip": current_skip,
+            }
+            if includes:
+                criteria_kwargs["includes"] = includes
+
+            criteria = DbSearchCriteria(**criteria_kwargs)
+
+            result = self._client.dispatch(
+                "excede_sdk.excede_api_client.api.service_order.post_api_search_service_order_header",
+                body=criteria,
+            )
+
+            page_rows: List[SVSLS] = []
+
+            if isinstance(result, SVSLSDbSearchResult):
+                items = result.items
+                if isinstance(items, Unset) or items is None:
+                    break
+                page_rows = list(items)
+            elif isinstance(result, dict):
+                raw_items = result.get("Items") or result.get("items") or []
+                if isinstance(raw_items, list):
+                    for obj in raw_items:
+                        if isinstance(obj, SVSLS):
+                            page_rows.append(obj)
+                        elif isinstance(obj, dict):
+                            page_rows.append(SVSLS.from_dict(obj))
+            else:
+                logger.warning(
+                    "Unexpected result type from service_order_header search: %r",
+                    type(result),
+                )
+                logger.debug("Result payload: %r", result)
+                break
+
+            if not page_rows:
+                break
+
+            all_rows.extend(page_rows)
+
+            # If we got fewer results than the page size, we've reached the end
+            if len(page_rows) < page_size:
+                break
+
+            current_skip += page_size
+
+        logger.info(f"Fetched {len(all_rows)} total service order headers across {(current_skip // page_size) + 1} pages")
+        return all_rows
 
     # ------------------------------------------------------------------ #
     # Operations (SVSLSOPS) – job/operation level

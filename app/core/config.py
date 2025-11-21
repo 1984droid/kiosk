@@ -40,6 +40,8 @@ class ApiSettings(BaseSettings):
     wip_subject_template: str = "Branch {brn} Work-in-Progress"
     wip_body_template: str = "Attached is the latest WIP PDF for branch {brn}."
     wip_prepared_by: str = "Josh Vanderlaan"
+    wip_default_recipients: str = ""  # Comma or semicolon separated email addresses
+    wip_output_directory: str = "./wip_reports"  # Directory for generated PDFs
 
     model_config = SettingsConfigDict(
         env_file=".env",
