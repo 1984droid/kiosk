@@ -622,13 +622,31 @@ class KioskService:
         # Get targets
         targets = self._config.get_branch_targets(branch_id or "DEFAULT")
 
-        # Get punches for the last 7 days (including today)
+        # Extract employee IDs for filtering punches
+        employee_ids = [emp.id for emp in employees]
+        logger.debug(f"Found {len(employee_ids)} employees in branch {branch_id or 'ALL'}")
+
+        # Get punches for the last 7 days (including today) for ONLY the employees in this branch
         # Calculate start of week (7 days ago)
         week_start = today - timedelta(days=6)  # 6 days ago + today = 7 days
 
-        # Use proper date format with quotes per API documentation
-        where_punches = f'DateStart >= "{week_start.isoformat()}"'
-        punches_week = self._gateway.search_employee_punches(where=where_punches, limit=10000)
+        # Fetch punches in batches per employee to avoid hitting limits
+        punches_week = []
+        if employee_ids:
+            # Build WHERE clause for employees: EmpId eq "E1" or EmpId eq "E2" or ...
+            # Split into chunks of 50 to avoid query length limits
+            chunk_size = 50
+            for i in range(0, len(employee_ids), chunk_size):
+                chunk = employee_ids[i:i + chunk_size]
+                emp_where_parts = [f'EmpId eq "{emp_id}"' for emp_id in chunk]
+                emp_where = " or ".join(emp_where_parts)
+                where_punches = f'DateStart >= "{week_start.isoformat()}" and ({emp_where})'
+
+                logger.debug(f"Fetching punches for employee chunk {i//chunk_size + 1}/{(len(employee_ids) + chunk_size - 1)//chunk_size}")
+                chunk_punches = self._gateway.search_employee_punches(where=where_punches, limit=5000)
+                punches_week.extend(chunk_punches)
+
+        logger.debug(f"Fetched {len(punches_week)} total punches for {len(employee_ids)} employees")
 
         # Group punches by emp_id and by date
         punches_by_emp = defaultdict(list)
