@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api.v1 import dashboard, calendar, service_orders, meta, wip_page, batch_ro, wip
+from app.api.v1 import dashboard, calendar, service_orders, meta, wip_page, batch_ro, wip, kiosk
 from app.core.config import get_api_settings
 
 # Configure logging
@@ -17,6 +17,9 @@ logging.basicConfig(
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
 )
 logger = logging.getLogger(__name__)
+
+# Enable DEBUG logging for infrastructure to see query details
+logging.getLogger('app.infrastructure').setLevel(logging.DEBUG)
 
 
 @asynccontextmanager
@@ -125,6 +128,12 @@ def create_app() -> FastAPI:
         wip.router,
         prefix="/api/v1/wip",
         tags=["wip"],
+    )
+
+    app.include_router(
+        kiosk.router,
+        prefix="/api/v1/kiosk",
+        tags=["kiosk"],
     )
 
     # WIP page router (UI)

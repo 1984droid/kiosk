@@ -13,6 +13,11 @@ from app.services.calendar_service import CalendarService
 from app.services.service_orders_service import ServiceOrdersService
 from app.services.meta_service import MetaService
 from app.services.wip_service import WIPService
+from app.services.kiosk_service import KioskService
+from app.services.kiosk_config_service import KioskConfigService
+from app.services.kiosk_cache_service import KioskCacheService
+from app.services.redis_cache_service import RedisCacheService
+from app.services.cached_kiosk_service import CachedKioskService
 
 
 
@@ -71,4 +76,42 @@ def get_wip_service(
     service_orders: ServiceOrdersService = Depends(get_service_orders_service),
 ) -> WIPService:
     return WIPService(gateway, meta, service_orders)
+
+
+@lru_cache
+def get_kiosk_config_service() -> KioskConfigService:
+    """Singleton config service"""
+    return KioskConfigService()
+
+
+@lru_cache
+def get_kiosk_cache_service() -> RedisCacheService:
+    """
+    Singleton Redis cache service with 60 second default TTL
+
+    Shared across all workers for optimal performance!
+    Falls back to in-memory if Redis is unavailable.
+    """
+    return RedisCacheService(
+        host='localhost',
+        port=6969,  # Your Redis is configured on port 6969
+        db=0,
+        default_ttl=300,  # 5 minutes for kiosk refresh interval
+        password=None  # Add password here if Redis has auth enabled
+    )
+
+
+def get_kiosk_service(
+    gateway: ExcedeGateway = Depends(get_excede_gateway),
+    config: KioskConfigService = Depends(get_kiosk_config_service),
+) -> KioskService:
+    return KioskService(gateway, config)
+
+
+def get_cached_kiosk_service(
+    kiosk_service: KioskService = Depends(get_kiosk_service),
+    cache_service: RedisCacheService = Depends(get_kiosk_cache_service),
+) -> CachedKioskService:
+    """Get cached kiosk service (use this for API endpoints!)"""
+    return CachedKioskService(kiosk_service, cache_service)
 

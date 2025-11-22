@@ -1,0 +1,44 @@
+{
+  "default_targets": {
+    "branch_id": "DEFAULT",
+    "daily_vehicles_target": 15,
+    "daily_hours_target": 80.0,
+    "on_time_delivery_target_pct": 90.0,
+    "tech_daily_hours_target": 8.0,
+    "tech_efficiency_target_pct": 100.0,
+    "quote_conversion_target_pct": 70.0,
+    "avg_approval_time_target_hours": 24.0
+  },
+  "branch_overrides": {
+    "140": {
+      "branch_id": "140",
+      "daily_vehicles_target": 20,
+      "daily_hours_target": 95.0,
+      "on_time_delivery_target_pct": 92.0,
+      "tech_daily_hours_target": 8.5,
+      "tech_efficiency_target_pct": 105.0,
+      "quote_conversion_target_pct": 75.0,
+      "avg_approval_time_target_hours": 20.0
+    },
+    "170": {
+      "branch_id": "170",
+      "daily_vehicles_target": 18,
+      "daily_hours_target": 85.0,
+      "on_time_delivery_target_pct": 91.0,
+      "tech_daily_hours_target": 8.0,
+      "tech_efficiency_target_pct": 103.0,
+      "quote_conversion_target_pct": 72.0,
+      "avg_approval_time_target_hours": 22.0
+    },
+    "180": {
+      "branch_id": "180",
+      "daily_vehicles_target": 25,
+      "daily_hours_target": 120.0,
+      "on_time_delivery_target_pct": 93.0,
+      "tech_daily_hours_target": 9.0,
+      "tech_efficiency_target_pct": 108.0,
+      "quote_conversion_target_pct": 78.0,
+      "avg_approval_time_target_hours": 18.0
+    }
+  }
+}

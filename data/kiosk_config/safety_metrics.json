@@ -1,0 +1,74 @@
+{
+  "DEFAULT": {
+    "days_since_last_incident": 120,
+    "last_incident_date": "2025-07-24",
+    "comeback_free_days": 45,
+    "last_comeback_date": "2025-10-07",
+    "safety_milestone_30": true,
+    "safety_milestone_60": true,
+    "safety_milestone_90": true
+  },
+  "140": {
+    "days_since_last_incident": 95,
+    "last_incident_date": "2025-08-18",
+    "comeback_free_days": 62,
+    "last_comeback_date": "2025-09-20",
+    "safety_milestone_30": true,
+    "safety_milestone_60": true,
+    "safety_milestone_90": true
+  },
+  "170": {
+    "days_since_last_incident": 150,
+    "last_incident_date": "2025-06-24",
+    "comeback_free_days": 38,
+    "last_comeback_date": "2025-10-14",
+    "safety_milestone_30": true,
+    "safety_milestone_60": true,
+    "safety_milestone_90": true
+  },
+  "180": {
+    "days_since_last_incident": 200,
+    "last_incident_date": "2025-05-05",
+    "comeback_free_days": 88,
+    "last_comeback_date": "2025-08-25",
+    "safety_milestone_30": true,
+    "safety_milestone_60": true,
+    "safety_milestone_90": true
+  },
+  "199": {
+    "days_since_last_incident": 365,
+    "last_incident_date": null,
+    "comeback_free_days": 365,
+    "last_comeback_date": null,
+    "safety_milestone_30": true,
+    "safety_milestone_60": true,
+    "safety_milestone_90": true
+  },
+  "190": {
+    "days_since_last_incident": 365,
+    "last_incident_date": null,
+    "comeback_free_days": 365,
+    "last_comeback_date": null,
+    "safety_milestone_30": true,
+    "safety_milestone_60": true,
+    "safety_milestone_90": true
+  },
+  "120": {
+    "days_since_last_incident": 365,
+    "last_incident_date": null,
+    "comeback_free_days": 365,
+    "last_comeback_date": null,
+    "safety_milestone_30": true,
+    "safety_milestone_60": true,
+    "safety_milestone_90": true
+  },
+  "201": {
+    "days_since_last_incident": 365,
+    "last_incident_date": null,
+    "comeback_free_days": 365,
+    "last_comeback_date": null,
+    "safety_milestone_30": true,
+    "safety_milestone_60": true,
+    "safety_milestone_90": true
+  }
+}

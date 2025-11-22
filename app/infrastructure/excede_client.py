@@ -22,6 +22,9 @@ from excede_sdk.excede_api_client.models.coemp_db_search_result import COEMPDbSe
 from excede_sdk.excede_api_client.models.coemplbr import COEMPLBR
 from excede_sdk.excede_api_client.models.coemplbr_db_search_result import COEMPLBRDbSearchResult
 
+from excede_sdk.excede_api_client.models.colookup import COLOOKUP
+from excede_sdk.excede_api_client.models.colookup_db_search_result import COLOOKUPDbSearchResult
+
 logger = logging.getLogger(__name__)
 
 
@@ -30,6 +33,7 @@ class ExcedeGateway:
     def __init__(self, client: ExcedeClient) -> None:
         self._client = client
         self._employee_name_cache: dict[str, str] = {}
+        self._lookup_cache: dict[str, dict[int, str]] = {}  # {name: {id: des1}}
 
     # --- helper to normalize UNSET/None to str or None ---
     @staticmethod
@@ -181,10 +185,19 @@ class ExcedeGateway:
         criteria = DbSearchCriteria(**criteria_kwargs)
 
         # NOTE: verify this dispatch string against your generated client.
-        result = self._client.dispatch(
-            "excede_sdk.excede_api_client.api.employee_punch.post_api_search_employee_punch",
-            body=criteria,
-        )
+        logger.debug(f"Searching employee_punch with WHERE: {where[:500]}")
+        try:
+            result = self._client.dispatch(
+                "excede_sdk.excede_api_client.api.employee_punch.post_api_search_employee_punch",
+                body=criteria,
+            )
+        except Exception as e:
+            logger.error(f"Employee punch search EXCEPTION. WHERE: {where[:200]}, Error: {e}")
+            return []
+
+        if result is None:
+            logger.error(f"Employee punch search returned None. WHERE: {where[:200]}")
+            return []
 
         if isinstance(result, COEMPLBRDbSearchResult):
             items = result.items
@@ -271,10 +284,19 @@ class ExcedeGateway:
 
             criteria = DbSearchCriteria(**criteria_kwargs)
 
-            result = self._client.dispatch(
-                "excede_sdk.excede_api_client.api.service_order.post_api_search_service_order_header",
-                body=criteria,
-            )
+            logger.debug(f"Searching service_order_header with WHERE: {where[:500]}")
+            try:
+                result = self._client.dispatch(
+                    "excede_sdk.excede_api_client.api.service_order.post_api_search_service_order_header",
+                    body=criteria,
+                )
+            except Exception as e:
+                logger.error(f"Service order header search EXCEPTION. WHERE: {where[:200]}, Error: {e}")
+                return []
+
+            if result is None:
+                logger.error(f"Service order header search returned None. WHERE: {where[:200]}")
+                return []
 
             if isinstance(result, SVSLSDbSearchResult):
                 items = result.items
@@ -317,10 +339,14 @@ class ExcedeGateway:
 
             criteria = DbSearchCriteria(**criteria_kwargs)
 
-            result = self._client.dispatch(
-                "excede_sdk.excede_api_client.api.service_order.post_api_search_service_order_header",
-                body=criteria,
-            )
+            try:
+                result = self._client.dispatch(
+                    "excede_sdk.excede_api_client.api.service_order.post_api_search_service_order_header",
+                    body=criteria,
+                )
+            except Exception as e:
+                logger.error(f"Service order header pagination failed. WHERE: {where[:200]}, Skip: {current_skip}, Error: {e}")
+                break
 
             page_rows: List[SVSLS] = []
 
@@ -536,3 +562,109 @@ class ExcedeGateway:
         )
         logger.debug("Branch search result: %r", result)
         return []
+
+    # ------------------------------------------------------------------ #
+    # Company Lookups (COLOOKUP) - status codes, etc
+    # ------------------------------------------------------------------ #
+
+    def search_company_lookup(
+        self,
+        where: str = "",
+        order_by: str | None = None,
+        limit: int | None = 1000,
+        skip: int | None = None,
+    ) -> list[COLOOKUP]:
+        """
+        Search company lookup table (status codes, payment methods, etc.)
+
+        Example WHERE: Name eq "SO_STATUS"
+        Returns list of COLOOKUP with Id, Name, Des1, Des2, etc.
+        """
+        criteria_kwargs: dict[str, Any] = {
+            "where": where,
+            "order_by": order_by if order_by is not None else UNSET,
+            "limit": limit if limit is not None else UNSET,
+            "skip": skip if skip is not None else UNSET,
+        }
+
+        criteria = DbSearchCriteria(**criteria_kwargs)
+
+        result = self._client.dispatch(
+            "excede_sdk.excede_api_client.api.company_lookup.post_api_search_company_lookup",
+            body=criteria,
+        )
+
+        if isinstance(result, COLOOKUPDbSearchResult):
+            items = result.items
+            if isinstance(items, Unset) or items is None:
+                return []
+            return list(items)
+
+        if isinstance(result, dict):
+            raw_items = result.get("Items") or result.get("items") or []
+            rows: list[COLOOKUP] = []
+            if isinstance(raw_items, list):
+                for obj in raw_items:
+                    if isinstance(obj, COLOOKUP):
+                        rows.append(obj)
+                    elif isinstance(obj, dict):
+                        rows.append(COLOOKUP.from_dict(obj))
+            return rows
+
+        logger.warning(
+            "Unexpected result type from company_lookup search: %r", type(result)
+        )
+        return []
+
+    def get_lookup_table(self, lookup_name: str, force_refresh: bool = False) -> dict[int, str]:
+        """
+        Get a lookup table by name with caching.
+
+        Args:
+            lookup_name: The Name field value (e.g., "SO_STATUS", "PYMT_MTHD")
+            force_refresh: Force cache refresh
+
+        Returns:
+            Dict mapping Id (int) -> Des1 (str)
+
+        Example:
+            status_labels = gateway.get_lookup_table("SO_STATUS")
+            label = status_labels.get(100, "Unknown")
+        """
+        if not force_refresh and lookup_name in self._lookup_cache:
+            return self._lookup_cache[lookup_name]
+
+        rows = self.search_company_lookup(where=f'Name eq "{lookup_name}"')
+
+        lookup_dict = {}
+        for row in rows:
+            # Extract ID and Des1
+            id_val = getattr(row, 'id', None)
+            des1 = getattr(row, 'des_1', None) or getattr(row, 'des1', None)
+
+            if not isinstance(id_val, (Unset, type(None))) and not isinstance(des1, (Unset, type(None))):
+                try:
+                    lookup_dict[int(id_val)] = str(des1)
+                except (ValueError, TypeError):
+                    pass
+
+        self._lookup_cache[lookup_name] = lookup_dict
+        logger.info(f"Cached lookup table '{lookup_name}' with {len(lookup_dict)} entries")
+        return lookup_dict
+
+    def get_status_label(self, status_code: int | None, lookup_name: str = "SO_STATUS") -> str:
+        """
+        Get human-readable label for a status code.
+
+        Args:
+            status_code: Numeric status code
+            lookup_name: Lookup table name (default: SO_STATUS for service orders)
+
+        Returns:
+            Human-readable label or "Unknown"
+        """
+        if status_code is None:
+            return "Unknown"
+
+        lookup_table = self.get_lookup_table(lookup_name)
+        return lookup_table.get(status_code, f"Status {status_code}")
