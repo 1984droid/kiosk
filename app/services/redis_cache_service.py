@@ -21,7 +21,7 @@ class RedisCacheService:
         host: str = 'localhost',
         port: int = 6379,
         db: int = 0,
-        default_ttl: int = 60,
+        default_ttl: int = 7200,
         password: Optional[str] = None
     ):
         """

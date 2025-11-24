@@ -162,6 +162,7 @@ class TechnicianDailyStats(BaseModel):
     # Current status
     is_clocked_in: bool = False
     current_job: Optional[TechnicianCurrentJob] = None
+    status: str = "Available"  # "Available", "Working on RA140001234", "Clocked Out", etc.
 
     # Queue
     queued_jobs: list[TechnicianQueuedJob] = Field(default_factory=list)

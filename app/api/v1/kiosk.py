@@ -36,7 +36,7 @@ from app.schemas.kiosk import (
     SafetyMetrics,
 )
 
-router = APIRouter(dependencies=[Depends(get_api_key)])
+router = APIRouter()
 
 
 # ============================================================================

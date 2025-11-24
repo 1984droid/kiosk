@@ -29,6 +29,7 @@ async def lifespan(app: FastAPI):
     logger.info("Starting Excede Backend API...")
     settings = get_api_settings()
     logger.info(f"API running with CORS origins: {settings.cors_origins}")
+
     yield
     # Shutdown
     logger.info("Shutting down Excede Backend API...")

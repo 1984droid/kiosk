@@ -62,19 +62,21 @@ def _get_attr(obj, attr_name, default=None):
 
 def _calculate_weekly_stats(emp_id: str, punches: list, completed_items: list, open_items: list, today: date, invoice_date_mapping: dict) -> list[TechnicianDayStats]:
     """
-    Calculate daily stats for the past 7 days for a technician
+    Calculate daily stats for the current work week (Monday-Sunday) for a technician
 
     Args:
         emp_id: Employee ID
-        punches: All punches for this employee in the past 7 days
-        completed_items: All completed items for this employee in the past 7 days
+        punches: All punches for this employee in the current work week
+        completed_items: All completed items for this employee in the current work week
         open_items: Open items for this employee (for today's billed hours)
         today: Today's date
 
     Returns:
         List of TechnicianDayStats for each day, sorted by date
     """
-    week_start = today - timedelta(days=6)
+    # Get Monday of the current week (0 = Monday, 6 = Sunday)
+    days_since_monday = today.weekday()
+    week_start = today - timedelta(days=days_since_monday)
 
     # Initialize stats for each day
     daily_stats = {}
@@ -170,10 +172,10 @@ def _calculate_weekly_stats(emp_id: str, punches: list, completed_items: list, o
     if completed_count > 0:
         logger.debug(f"Added {completed_count} completed items to billed hours for emp {emp_id}")
 
-    # Add today's open items (work in progress) to today's billed hours
-    for item in open_items:
-        hrs_bill = float(_get_attr(item, 'hrs_bill', 0))
-        daily_stats[today]['billed'] += hrs_bill
+    # NOTE: We do NOT add open items to today's billed hours in the daily chart
+    # Open items represent work in progress, not completed work
+    # They are shown separately in the "queued jobs" section
+    # Only completed/invoiced items should appear in the daily efficiency bars
 
     # Convert to TechnicianDayStats list
     result = []
@@ -202,7 +204,7 @@ def _calculate_weekly_job_progress(
     today: date
 ) -> tuple[list[TechnicianJobProgress], dict]:
     """
-    Calculate job-level (operation-level) progress for this tech for the week
+    Calculate job-level (operation-level) progress for this tech for the current work week
 
     Container = hrs_flat from items (estimated hours, default 2.0 if missing)
     Fill = Actual hours from Shop-Floor (365) punches on those items
@@ -212,7 +214,9 @@ def _calculate_weekly_job_progress(
         Tuple of (job_progress_list, metrics_dict)
     """
     now = datetime.now(timezone.utc)
-    week_start = today - timedelta(days=6)
+    # Get Monday of the current week
+    days_since_monday = today.weekday()
+    week_start = today - timedelta(days=days_since_monday)
 
     # Group items by (sls_id, ops_id) to aggregate at OPERATION level
     jobs_dict = defaultdict(list)  # key: (sls_id, ops_id), value: list of items
@@ -377,9 +381,21 @@ def _calculate_weekly_job_progress(
         'speed_rating': round(speed_rating, 2),  # actual/flat ratio
     }
 
-    # Sort by date (most recent first) and limit to 20 jobs for 2-column display (10 per column)
-    job_progress_list.sort(key=lambda j: j.date_started or date.min, reverse=True)
-    job_progress_list = job_progress_list[:20]  # Limit to 20 jobs for 2-column layout
+    # Sort jobs: incomplete first (by start date desc), then completed last (by completion date desc)
+    # This puts active/in-progress jobs at the top, and finished jobs at the bottom
+    incomplete_jobs = [j for j in job_progress_list if not j.is_complete]
+    completed_jobs = [j for j in job_progress_list if j.is_complete]
+
+    # Sort incomplete by start date (most recent first)
+    incomplete_jobs.sort(key=lambda j: j.date_started or date.min, reverse=True)
+
+    # Sort completed by completion date (most recent first)
+    completed_jobs.sort(key=lambda j: j.date_completed or date.min, reverse=True)
+
+    # Combine: incomplete first, then completed
+    job_progress_list = incomplete_jobs + completed_jobs
+    # Note: Job limit will be determined dynamically based on tech count in get_technician_grid
+    # For now, return all jobs and let the caller decide the limit
 
     return job_progress_list, metrics
 
@@ -578,27 +594,38 @@ class KioskService:
 
     def _get_clocked_in_tech_count(self, branch_id: Optional[str]) -> int:
         """Count techs currently clocked in (excluding lunch/break)"""
-        # Get all active punches (no end time)
-        where_punches = "DateEnd eq null"
+        # OPTIMIZED: Get employees first (filtered by branch), then query their punches
+        where_emp = ""
+        if branch_id:
+            where_emp = f'BrnId eq "{branch_id}"'
 
-        punches = self._gateway.search_employee_punches(
-            where=where_punches,
-            limit=500,
-        )
+        employees = self._gateway.search_employees(where=where_emp, limit=500)
+        employee_ids = [emp.id for emp in employees]
 
-        # Filter by status (exclude lunch/break)
+        if not employee_ids:
+            return 0
+
+        # Build WHERE clause for punches: DateEnd eq null and (EmpId eq "E1" or EmpId eq "E2" ...)
+        # Split into chunks to avoid query length limits
         active_tech_ids = set()
-        for punch in punches:
-            emp_id = punch.emp_id
-            itm_typ = getattr(punch, 'itm_typ', None)
+        chunk_size = 50
+        for i in range(0, len(employee_ids), chunk_size):
+            chunk = employee_ids[i:i + chunk_size]
+            emp_where_parts = [f'EmpId eq "{emp_id}"' for emp_id in chunk]
+            emp_where = " or ".join(emp_where_parts)
+            where_punches = f"DateEnd eq null and ({emp_where})"
 
-            if emp_id and itm_typ == ATTENDANCE_PUNCH_TYPE:
-                # Check branch if specified
-                if branch_id:
-                    emp = self._gateway.get_employee(emp_id)
-                    if emp and getattr(emp, 'brn_id', None) == branch_id:
-                        active_tech_ids.add(emp_id)
-                else:
+            punches = self._gateway.search_employee_punches(
+                where=where_punches,
+                limit=500,
+            )
+
+            # Filter by status (exclude lunch/break)
+            for punch in punches:
+                emp_id = punch.emp_id
+                itm_typ = getattr(punch, 'itm_typ', None)
+
+                if emp_id and itm_typ == ATTENDANCE_PUNCH_TYPE:
                     active_tech_ids.add(emp_id)
 
         return len(active_tech_ids)
@@ -626,9 +653,10 @@ class KioskService:
         employee_ids = [emp.id for emp in employees]
         logger.debug(f"Found {len(employee_ids)} employees in branch {branch_id or 'ALL'}")
 
-        # Get punches for the last 7 days (including today) for ONLY the employees in this branch
-        # Calculate start of week (7 days ago)
-        week_start = today - timedelta(days=6)  # 6 days ago + today = 7 days
+        # Get punches for the current work week (Monday through today) for ONLY the employees in this branch
+        # Calculate start of week (Monday of current week)
+        days_since_monday = today.weekday()
+        week_start = today - timedelta(days=days_since_monday)
 
         # Fetch punches in batches per employee to avoid hitting limits
         punches_week = []
@@ -654,16 +682,27 @@ class KioskService:
             if p.emp_id:
                 punches_by_emp[p.emp_id].append(p)
 
-        # Get all open work items assigned to techs
-        where_open_items = "Complete eq 0 and EmpIdLbr ne null"
-        all_open_items = self._gateway.search_service_order_items(where=where_open_items, limit=10000)
+        # Get all open work items assigned to techs in THIS BRANCH
+        # OPTIMIZED: Query by employee IDs to avoid fetching items for all branches
+        open_items = []
+        if employee_ids:
+            # Split into chunks to avoid query length limits
+            chunk_size = 50
+            for i in range(0, len(employee_ids), chunk_size):
+                chunk = employee_ids[i:i + chunk_size]
+                emp_where_parts = [f'EmpIdLbr eq "{emp_id}"' for emp_id in chunk]
+                emp_where = " or ".join(emp_where_parts)
+                where_open_items = f"Complete eq 0 and ({emp_where})"
 
-        # Filter out items from estimates (sls_id starting with "ES")
-        # Can't filter in WHERE clause as items table doesn't have Estimate field
-        open_items = [
-            item for item in all_open_items
-            if not (_get_attr(item, 'sls_id', '') or '').startswith('ES')
-        ]
+                chunk_items = self._gateway.search_service_order_items(where=where_open_items, limit=10000)
+
+                # Filter out items from estimates (sls_id starting with "ES")
+                # Can't filter in WHERE clause as items table doesn't have Estimate field
+                filtered_items = [
+                    item for item in chunk_items
+                    if not (_get_attr(item, 'sls_id', '') or '').startswith('ES')
+                ]
+                open_items.extend(filtered_items)
 
         # Get completed service orders (invoiced) from the past week
         # We'll use these to find completed items and attribute them to the day they were invoiced
@@ -816,15 +855,38 @@ class KioskService:
                         hours_clocked += (now - start).total_seconds() / 3600
                         current_punch = punch
 
-            # Calculate billable hours today
-            # Sum hrs_billed from all items (what we actually charged the customer)
-            hours_billable = sum(float(_get_attr(item, 'hrs_bill', 0)) for item in emp_items)
+            # Calculate billable hours today (only completed items invoiced today)
+            # Get completed items for this tech that were completed/invoiced TODAY
+            emp_completed_items = completed_items_by_tech.get(emp_id, [])
+            hours_billable = 0.0
+            for item in emp_completed_items:
+                # Check if this item was completed today
+                sls_id = _get_attr(item, 'sls_id')
+                if sls_id and sls_id in invoice_date_by_sls_id:
+                    invoice_date = invoice_date_by_sls_id[sls_id]
+                    invoice_day = invoice_date.date() if hasattr(invoice_date, 'date') else invoice_date
+                    if isinstance(invoice_day, datetime):
+                        invoice_day = invoice_day.date()
+                    if invoice_day == today:
+                        hours_billable += float(_get_attr(item, 'hrs_bill', 0))
 
             # Current job (if punched in)
+            # Look for active Shop-Floor (365) punch with parent_itm_id
             current_job = None
-            if current_punch:
+            shop_floor_punch = None
+
+            # Find active Shop-Floor punch (type 365) for this tech
+            for punch in emp_punches:
+                itm_typ = getattr(punch, 'itm_typ', None)
+                if itm_typ == SHOP_FLOOR_PUNCH_TYPE:  # Shop-Floor punch (365)
+                    end = _get_attr(punch, 'date_end', None)
+                    if not end:  # No end time = currently active
+                        shop_floor_punch = punch
+                        break
+
+            if shop_floor_punch:
                 # Find the item they're currently working on
-                parent_itm_id = _get_attr(current_punch, 'parent_itm_id')
+                parent_itm_id = _get_attr(shop_floor_punch, 'parent_itm_id')
                 if parent_itm_id:
                     # Find this item
                     current_item = next((i for i in emp_items if _get_attr(i, 'id') == parent_itm_id), None)
@@ -854,8 +916,8 @@ class KioskService:
                             status_code = _get_attr(operation, 'status')
                             status_label = self._gateway.get_status_label(status_code, "SO_STATUS")
 
-                        # Hours on this task
-                        punch_start = _get_attr(current_punch, 'start') or _get_attr(current_punch, 'date_start')
+                        # Hours on this task (use shop_floor_punch start time)
+                        punch_start = _get_attr(shop_floor_punch, 'start') or _get_attr(shop_floor_punch, 'date_start')
                         if punch_start and punch_start.tzinfo is None:
                             punch_start = punch_start.replace(tzinfo=timezone.utc)
                         hours_on_task = (now - punch_start).total_seconds() / 3600 if punch_start else 0.0
@@ -945,19 +1007,27 @@ class KioskService:
             # Calculate trend metrics
             trend_metrics = _calculate_trend_metrics(week_stats, week_jobs, today)
 
-            # Calculate efficiency % from WEEKLY totals (hrs_bill / clocked hours for the week)
-            weekly_billed = trend_metrics['total_hours_billed_this_week']
-            weekly_clocked = trend_metrics['total_hours_clocked_this_week']
-            efficiency_pct = (weekly_billed / weekly_clocked * 100) if weekly_clocked > 0 else 0.0
+            # Calculate efficiency % from WEEKLY hours (total billed / total clocked for the week)
+            week_total_clocked = sum(day.hours_clocked for day in week_stats)
+            week_total_billed = sum(day.hours_billed for day in week_stats)
+            efficiency_pct = (week_total_billed / week_total_clocked * 100) if week_total_clocked > 0 else 0.0
 
             # Get efficiency streak
             efficiency_streak = self._config.get_tech_streak(emp_id)
 
-            # At target this week?
+            # At target today? (based on today's efficiency)
             at_target = efficiency_pct >= targets.tech_efficiency_target_pct
 
             if at_target:
                 techs_at_target_count += 1
+
+            # Determine status message
+            if current_job:
+                status = f"Working on {current_job.sls_id}"
+            elif current_punch:
+                status = "Clocked In"
+            else:
+                status = "Clocked Out"
 
             tech_stats = TechnicianDailyStats(
                 emp_id=emp_id,
@@ -971,6 +1041,7 @@ class KioskService:
                 efficiency_pct=round(efficiency_pct, 1),
                 is_clocked_in=current_punch is not None,
                 current_job=current_job,
+                status=status,
                 queued_jobs=queued_jobs[:10],  # Limit to top 10
                 queued_jobs_count=len(queued_jobs),
                 queued_hours_estimate=round(queued_hours, 1),
@@ -1011,6 +1082,23 @@ class KioskService:
         technicians.sort(key=lambda t: t.efficiency_pct, reverse=True)
 
         total_techs = len(technicians)
+
+        # Determine jobs limit based on tech count (dynamic layout)
+        # 1-4 techs: 1 row, 20 jobs TOTAL (10 per column)
+        # 5-8 techs: 2 rows, 10 jobs TOTAL (5 per column)
+        # 9-12 techs: 3 rows, 6 jobs TOTAL (3 per column)
+        # 13+ techs: 4 rows, 6 jobs TOTAL (3 per column)
+        if total_techs <= 4:
+            jobs_limit = 20
+        elif total_techs <= 8:
+            jobs_limit = 10
+        else:
+            jobs_limit = 6
+
+        # Apply jobs limit to all technicians
+        for tech in technicians:
+            tech.week_jobs = tech.week_jobs[:jobs_limit]
+
         total_pages = (total_techs + page_size - 1) // page_size if total_techs > 0 else 1
         start_idx = (page - 1) * page_size
         end_idx = start_idx + page_size
