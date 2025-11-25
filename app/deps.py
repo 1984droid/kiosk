@@ -96,6 +96,21 @@ def get_kiosk_cache_service() -> RedisCacheService:
     )
 
 
+@lru_cache
+def get_redis_cache() -> RedisCacheService:
+    """
+    Singleton Redis cache service for billed analytics and other long-lived caches.
+    24-hour TTL for data kept warm by data_refresher_service.
+    """
+    return RedisCacheService(
+        host='localhost',
+        port=6969,
+        db=0,
+        default_ttl=86400,  # 24 hours - refresher keeps it warm
+        password=None
+    )
+
+
 def get_kiosk_service(
     gateway: ExcedeGateway = Depends(get_excede_gateway),
     config: KioskConfigService = Depends(get_kiosk_config_service),

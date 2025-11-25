@@ -11,8 +11,9 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, Query
 
-from app.deps import get_excede_gateway
+from app.deps import get_excede_gateway, get_redis_cache
 from app.infrastructure.excede_client import ExcedeGateway
+from app.services.redis_cache_service import RedisCacheService
 from app.schemas.billed_analytics import (
     BilledAnalyticsRequest,
     BilledAnalyticsResponse,
@@ -31,6 +32,7 @@ def get_branch_analytics(
     weeks_back: int = Query(13, ge=1, le=52, description="Number of weeks to look back"),
     include_estimates: bool = Query(False, description="Include estimates"),
     gateway: ExcedeGateway = Depends(get_excede_gateway),
+    redis_cache: RedisCacheService = Depends(get_redis_cache),
 ) -> BilledAnalyticsResponse:
     """
     Get billed service order analytics for a branch.
@@ -65,6 +67,16 @@ def get_branch_analytics(
     - `weeks_back`: Number of historical weeks (1-52, default 13)
     - `include_estimates`: Include Estimate=1 orders (default False)
     """
+    # Check cache for standard request (date_end=None, weeks_back=13, include_estimates=False)
+    if date_end is None and weeks_back == 13 and not include_estimates:
+        cache_key = f"billed_analytics:branch:{branch_id}"
+        cached = redis_cache.get(cache_key)
+        if cached:
+            logger.info(f"[{branch_id}] Returning cached billed analytics")
+            return cached
+
+    # Cache miss or non-standard request - fetch fresh
+    logger.info(f"[{branch_id}] Cache miss - generating fresh billed analytics")
     service = BilledAnalyticsService(gateway)
 
     request = BilledAnalyticsRequest(

@@ -4,7 +4,42 @@ Utility scripts for ExcedeBackend operations.
 
 ---
 
-## 📊 Sales Reports (NEW!)
+## 🔄 Cache Management
+
+### refresh_cache.py / refresh_cache.ps1 / refresh_cache.bat
+
+Manually refresh all Redis cache entries for shop floor and billed analytics dashboards.
+
+**Quick Start:**
+```powershell
+# Refresh all branches (PowerShell)
+.\scripts\refresh_cache.ps1
+
+# Refresh all branches (Batch)
+.\scripts\refresh_cache.bat
+
+# Refresh specific branches only (PowerShell)
+.\scripts\refresh_cache.ps1 -Branches 190,199
+
+# Refresh specific branches (Python)
+python scripts/refresh_cache.py --branches 190 199
+```
+
+**What it refreshes:**
+- Shop Floor Dashboard (tech cards, efficiency metrics)
+- Billed Analytics Dashboard (profit breakdown, weekly trends)
+
+**When to use:**
+- After making changes to backend logic
+- To force immediate cache update
+- Testing new data without waiting for auto-refresh
+- After Redis restart
+
+**Note:** The `data_refresher_service.py` runs automatically every 5 minutes to keep cache warm. Use this script only when you need immediate refresh.
+
+---
+
+## 📊 Sales Reports
 
 ### scheduled_sales_report.ps1
 
