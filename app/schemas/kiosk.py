@@ -132,12 +132,18 @@ class TechnicianJobProgress(BaseModel):
     date_started: Optional[date] = None
     date_completed: Optional[date] = None
 
+    # Progress bar percentages for frontend
+    progress_blue_pct: float = 0.0  # Blue bar: 0-100% (actual/flat, capped at 100%)
+    progress_red_pct: float = 0.0   # Red bar: 0-100% (overage, 0% at flat, 100% at 2x flat)
+
 
 class TechnicianDayStats(BaseModel):
     """Stats for a single day"""
     date: date
     hours_clocked: float = 0.0
     hours_billed: float = 0.0
+    hours_on_jobs: float = 0.0  # Time punched into specific jobs (Shop-Floor punches)
+    non_job_time: float = 0.0  # Idle time = hours_clocked - hours_on_jobs
     efficiency_pct: float = 0.0
 
 
@@ -162,7 +168,6 @@ class TechnicianDailyStats(BaseModel):
     # Current status
     is_clocked_in: bool = False
     current_job: Optional[TechnicianCurrentJob] = None
-    status: str = "Available"  # "Available", "Working on RA140001234", "Clocked Out", etc.
 
     # Queue
     queued_jobs: list[TechnicianQueuedJob] = Field(default_factory=list)

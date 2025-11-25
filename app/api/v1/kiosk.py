@@ -14,7 +14,6 @@ from fastapi import APIRouter, Depends, Query, HTTPException
 from datetime import date
 from typing import Optional
 
-from app.core.security import get_api_key
 from app.deps import get_cached_kiosk_service, get_kiosk_config_service, get_kiosk_cache_service
 from app.services.cached_kiosk_service import CachedKioskService
 from app.services.kiosk_config_service import KioskConfigService

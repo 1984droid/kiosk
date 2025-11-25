@@ -1,53 +1,58 @@
 """
-Standalone data refresher service for kiosk displays
+Kiosk Data Refresher Service
 
-This service runs independently and continuously updates Redis cache with fresh data
-for all branches. The kiosk API endpoints just read from Redis, ensuring:
-- Instant responses (no computation on request)
-- No cache mismatches (data is always complete when written)
-- Reliable 24/7 operation for shop floor displays
-
-Run this service separately from the main API:
-    python data_refresher_service.py
+Background service that continuously refreshes kiosk dashboard data in Redis cache.
+Runs independently from the API server to keep cache warm.
 """
+import asyncio
 import logging
-import time
+import sys
 from datetime import datetime
+from typing import List
+import os
+from dotenv import load_dotenv
 
-from excede_sdk.client import ExcedeClient as SdkExcedeClient
 from excede_sdk.config import Settings as ExcedeSettings
+from excede_sdk.client import ExcedeClient as SdkExcedeClient
 from app.infrastructure.excede_client import ExcedeGateway
 from app.services.kiosk_service import KioskService
 from app.services.kiosk_config_service import KioskConfigService
 from app.services.redis_cache_service import RedisCacheService
 
+# Load environment variables
+load_dotenv()
+
 # Configure logging
 logging.basicConfig(
     level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
+    handlers=[
+        logging.FileHandler('logs/data_refresher_stderr.log', encoding='utf-8'),
+        logging.StreamHandler(sys.stdout)
+    ]
 )
 logger = logging.getLogger(__name__)
 
-# Branches to keep updated (exclude corporate branches)
-ACTIVE_BRANCHES = ['120', '130', '140', '170', '190', '199']
-
-# Refresh interval in seconds (4 minutes to keep kiosk data fresh)
-REFRESH_INTERVAL = 240
+# Configuration
+BRANCHES = ['120', '130', '140', '170', '190', '199']
+REFRESH_INTERVAL = 240  # 4 minutes (matches kiosk 5-minute refresh with buffer)
+STAGGER_DELAY = 2  # seconds between branch requests
 
 
 def initialize_services():
-    """Initialize all required services"""
+    """Initialize ExcedeClient, KioskService, and RedisCacheService"""
     logger.info("Initializing services...")
 
-    # Initialize Excede SDK client (picks up settings from .env)
+    # Initialize Excede SDK (loads from .env automatically)
     excede_settings = ExcedeSettings()
-    sdk_client = SdkExcedeClient(settings=excede_settings)
-    
-    # Wrap SDK client in gateway
-    excede_gateway = ExcedeGateway(sdk_client)
+    excede_sdk = SdkExcedeClient(settings=excede_settings)
+    excede_gateway = ExcedeGateway(excede_sdk)
 
-    # Initialize config service
-    config_service = KioskConfigService()
+    # Initialize kiosk config
+    kiosk_config = KioskConfigService()
+
+    # Initialize kiosk service
+    kiosk_service = KioskService(excede_gateway, kiosk_config)
 
     # Initialize Redis cache
     redis_cache = RedisCacheService(
@@ -57,86 +62,85 @@ def initialize_services():
         default_ttl=86400  # 24 hours (effectively no expiration - refresher keeps it fresh)
     )
 
-    # Initialize kiosk service with gateway
-    kiosk_service = KioskService(excede_gateway, config_service)
-
-    logger.info("✅ Services initialized")
+    logger.info("Services initialized successfully")
     return kiosk_service, redis_cache
 
 
-def refresh_branch_data(kiosk_service: KioskService, redis_cache: RedisCacheService, branch_id: str):
-    """Refresh data for a single branch"""
+async def refresh_branch_data(
+    branch_id: str,
+    kiosk_service: KioskService,
+    redis_cache: RedisCacheService
+):
+    """Refresh all dashboard data for a single branch"""
     try:
         logger.info(f"[{branch_id}] Fetching shop floor dashboard...")
-        start_time = time.time()
+        start_time = datetime.now()
 
-        # Fetch fresh data from Excede
-        dashboard = kiosk_service.get_shop_floor_dashboard(branch_id)
+        # Fetch dashboard data
+        dashboard = kiosk_service.get_shop_floor_dashboard(branch_id=branch_id)
 
-        # Store in Redis with same key format as CachedKioskService
+        # Cache with 24-hour TTL (refresher keeps it fresh)
         cache_key = f"shop_floor:branch:{branch_id}"
-        redis_cache.set(cache_key, dashboard, ttl_seconds=86400)  # 24 hours (no expiration - refresher keeps it fresh)
+        redis_cache.set(cache_key, dashboard, ttl_seconds=86400)
 
-        elapsed = time.time() - start_time
-        logger.info(f"[{branch_id}] ✅ Cached shop floor dashboard ({elapsed:.1f}s)")
+        elapsed = (datetime.now() - start_time).total_seconds()
+        logger.info(f"[{branch_id}] SUCCESS: Cached shop floor dashboard ({elapsed:.1f}s)")
 
     except Exception as e:
-        logger.error(f"[{branch_id}] ❌ Failed to refresh data: {e}", exc_info=True)
+        logger.error(f"[{branch_id}] FAILED: {e}", exc_info=True)
 
 
-def refresh_all_branches(kiosk_service: KioskService, redis_cache: RedisCacheService, branches: list[str]):
-    """Refresh data for all branches"""
-    logger.info(f"Starting refresh cycle for {len(branches)} branches")
-    cycle_start = time.time()
+async def refresh_all_branches(
+    kiosk_service: KioskService,
+    redis_cache: RedisCacheService
+):
+    """Refresh data for all branches with staggered delays"""
+    logger.info(f"Starting refresh cycle for {len(BRANCHES)} branches")
 
-    for branch_id in branches:
-        refresh_branch_data(kiosk_service, redis_cache, branch_id)
+    for branch_id in BRANCHES:
+        await refresh_branch_data(branch_id, kiosk_service, redis_cache)
+        # Stagger requests to avoid overwhelming the API
+        await asyncio.sleep(STAGGER_DELAY)
 
-        # Small delay between branches to avoid overwhelming the API
-        time.sleep(2)
-
-    cycle_elapsed = time.time() - cycle_start
-    logger.info(f"✅ Refresh cycle completed in {cycle_elapsed:.1f}s")
+    logger.info("Refresh cycle completed successfully")
 
 
-def main():
+async def main():
     """Main service loop"""
     logger.info("=" * 80)
     logger.info("KIOSK DATA REFRESHER SERVICE")
     logger.info("=" * 80)
-    logger.info(f"Branches: {ACTIVE_BRANCHES}")
+    logger.info(f"Branches: {BRANCHES}")
     logger.info(f"Refresh interval: {REFRESH_INTERVAL} seconds")
     logger.info("=" * 80)
 
     # Initialize services
     kiosk_service, redis_cache = initialize_services()
+    logger.info("")
 
-    cycle = 0
+    cycle_count = 0
+    while True:
+        cycle_count += 1
+        logger.info("=" * 80)
+        logger.info(f"CYCLE {cycle_count} - {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
+        logger.info("=" * 80)
 
-    try:
-        while True:
-            cycle += 1
-            logger.info("")
-            logger.info(f"{'=' * 80}")
-            logger.info(f"CYCLE {cycle} - {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
-            logger.info(f"{'=' * 80}")
+        try:
+            await refresh_all_branches(kiosk_service, redis_cache)
+        except Exception as e:
+            logger.error(f"❌ Error in refresh cycle: {e}", exc_info=True)
 
-            # Refresh all branches
-            refresh_all_branches(kiosk_service, redis_cache, ACTIVE_BRANCHES)
-
-            # Wait until next cycle
-            logger.info(f"Sleeping for {REFRESH_INTERVAL} seconds until next cycle...")
-            time.sleep(REFRESH_INTERVAL)
-
-    except KeyboardInterrupt:
+        logger.info(f"Sleeping for {REFRESH_INTERVAL} seconds...")
         logger.info("")
-        logger.info("=" * 80)
-        logger.info("Shutting down data refresher service...")
-        logger.info("=" * 80)
-    except Exception as e:
-        logger.error(f"Fatal error in main loop: {e}", exc_info=True)
-        raise
+        await asyncio.sleep(REFRESH_INTERVAL)
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        asyncio.run(main())
+    except KeyboardInterrupt:
+        logger.info("Service stopped by user")
+        sys.exit(0)
+    except Exception as e:
+        logger.error(f"Fatal error: {e}", exc_info=True)
+        sys.exit(1)

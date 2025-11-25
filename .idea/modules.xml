@@ -3,6 +3,7 @@
   <component name="ProjectModuleManager">
     <modules>
       <module fileurl="file://$PROJECT_DIR$/.idea/ExcedeBackend.iml" filepath="$PROJECT_DIR$/.idea/ExcedeBackend.iml" />
+      <module fileurl="file://$PROJECT_DIR$/../excede-kiosk/.idea/excede-kiosk.iml" filepath="$PROJECT_DIR$/../excede-kiosk/.idea/excede-kiosk.iml" />
     </modules>
   </component>
 </project>

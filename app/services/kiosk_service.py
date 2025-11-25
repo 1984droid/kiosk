@@ -704,29 +704,32 @@ class KioskService:
                 ]
                 open_items.extend(filtered_items)
 
-        # Get completed service orders (invoiced) from the past week
-        # We'll use these to find completed items and attribute them to the day they were invoiced
+        # Get completed items from this week based on DateUpdate (when tech finished the work)
+        # We credit techs based on when they completed the work, not when it was invoiced
         tomorrow = today + timedelta(days=1)
-        where_completed_headers = f'DateInvoice >= "{week_start.isoformat()}" and DateInvoice < "{tomorrow.isoformat()}" and Estimate eq 0'
-        if branch_id:
-            where_completed_headers += f' and BrnId eq "{branch_id}"'
+        where_completed_items = f'DateUpdate >= "{week_start.isoformat()}" and DateUpdate < "{tomorrow.isoformat()}" and Complete eq 1 and EmpIdLbr ne null'
 
-        logger.info(f"Fetching completed (invoiced) headers with WHERE: {where_completed_headers}")
-        completed_headers = self._gateway.search_service_order_headers(where=where_completed_headers, limit=1000)
-        logger.info(f"Found {len(completed_headers)} completed service orders for the week")
+        logger.info(f"Fetching completed items with WHERE: {where_completed_items}")
+        completed_items_week = self._gateway.search_service_order_items(where=where_completed_items, limit=10000)
+        logger.info(f"Found {len(completed_items_week)} completed items for the week")
 
-        # Get all items from these completed orders
-        completed_sls_ids = [_get_attr(h, 'id') for h in completed_headers if _get_attr(h, 'id')]
-        completed_items_week = []
+        # Filter out items from estimates (sls_id starting with "ES")
+        completed_items_week = [
+            item for item in completed_items_week
+            if not (_get_attr(item, 'sls_id', '') or '').startswith('ES')
+        ]
 
+        # Get unique sls_ids to fetch invoice dates (for fallback if date_update is missing)
+        completed_sls_ids = list(set([_get_attr(item, 'sls_id') for item in completed_items_week if _get_attr(item, 'sls_id')]))
+
+        # Fetch headers to get invoice dates (for mapping purposes)
+        completed_headers = []
         if completed_sls_ids:
-            # Build WHERE clause for items
-            where_parts = [f'SlsId eq "{sls_id}"' for sls_id in completed_sls_ids]
-            where_completed_items = f'({" or ".join(where_parts)}) and EmpIdLbr ne null'
-            completed_items_week = self._gateway.search_service_order_items(where=where_completed_items, limit=10000)
-            logger.info(f"Found {len(completed_items_week)} completed items from these orders")
+            where_parts = [f'Id eq "{sls_id}"' for sls_id in completed_sls_ids]
+            where_headers = " or ".join(where_parts)
+            completed_headers = self._gateway.search_service_order_headers(where=where_headers, limit=len(completed_sls_ids) + 10)
 
-        # Create mapping of sls_id -> invoice_date for completed orders
+        # Create mapping of sls_id -> invoice_date (fallback for items without date_update)
         invoice_date_by_sls_id = {}
         for header in completed_headers:
             sls_id = _get_attr(header, 'id')
@@ -734,12 +737,11 @@ class KioskService:
             if sls_id and invoice_date:
                 invoice_date_by_sls_id[sls_id] = invoice_date
 
-        # Group completed items by tech (will use invoice_date_by_sls_id mapping later)
+        # Group completed items by tech
         completed_items_by_tech = defaultdict(list)
         for item in completed_items_week:
             emp_id = _get_attr(item, 'emp_id_lbr')
-            sls_id = _get_attr(item, 'sls_id')
-            if emp_id and sls_id and sls_id in invoice_date_by_sls_id:
+            if emp_id:
                 completed_items_by_tech[emp_id].append(item)
 
         # OPTIMIZATION: Pre-fetch all unique headers to avoid duplicate queries

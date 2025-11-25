@@ -27,9 +27,9 @@
     "safety_milestone_90": true
   },
   "180": {
-    "days_since_last_incident": 203,
+    "days_since_last_incident": 200,
     "last_incident_date": "2025-05-05",
-    "comeback_free_days": 91,
+    "comeback_free_days": 88,
     "last_comeback_date": "2025-08-25",
     "safety_milestone_30": true,
     "safety_milestone_60": true,
@@ -71,25 +71,7 @@
     "safety_milestone_60": true,
     "safety_milestone_90": true
   },
-  "101": {
-    "days_since_last_incident": 365,
-    "last_incident_date": null,
-    "comeback_free_days": 365,
-    "last_comeback_date": null,
-    "safety_milestone_30": true,
-    "safety_milestone_60": true,
-    "safety_milestone_90": true
-  },
   "130": {
-    "days_since_last_incident": 365,
-    "last_incident_date": null,
-    "comeback_free_days": 365,
-    "last_comeback_date": null,
-    "safety_milestone_30": true,
-    "safety_milestone_60": true,
-    "safety_milestone_90": true
-  },
-  "000": {
     "days_since_last_incident": 365,
     "last_incident_date": null,
     "comeback_free_days": 365,

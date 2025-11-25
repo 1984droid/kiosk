@@ -21,7 +21,7 @@ class RedisCacheService:
         host: str = 'localhost',
         port: int = 6379,
         db: int = 0,
-        default_ttl: int = 7200,
+        default_ttl: int = 60,
         password: Optional[str] = None
     ):
         """
@@ -48,9 +48,9 @@ class RedisCacheService:
             # Test connection
             self.redis.ping()
             self.default_ttl = default_ttl
-            logger.info(f"✅ RedisCacheService connected (host={host}, port={port}, db={db}, ttl={default_ttl}s)")
+            logger.info(f"RedisCacheService connected (host={host}, port={port}, db={db}, ttl={default_ttl}s)")
         except redis.ConnectionError as e:
-            logger.error(f"❌ Failed to connect to Redis: {e}")
+            logger.error(f"Failed to connect to Redis: {e}")
             logger.error("Falling back to in-memory cache")
             self.redis = None
             self.default_ttl = default_ttl
