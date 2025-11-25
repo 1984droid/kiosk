@@ -9,7 +9,6 @@ from excede_sdk.client import ExcedeClient as SdkExcedeClient
 
 from app.infrastructure.excede_client import ExcedeGateway
 from app.services.dashboard_service import DashboardService
-from app.services.calendar_service import CalendarService
 from app.services.service_orders_service import ServiceOrdersService
 from app.services.meta_service import MetaService
 from app.services.wip_service import WIPService
@@ -18,6 +17,8 @@ from app.services.kiosk_config_service import KioskConfigService
 from app.services.kiosk_cache_service import KioskCacheService
 from app.services.redis_cache_service import RedisCacheService
 from app.services.cached_kiosk_service import CachedKioskService
+from app.services.part_management_service import PartManagementService
+from app.services.sales_report_service import SalesReportService
 
 
 
@@ -55,12 +56,6 @@ def get_dashboard_service(
     gateway: ExcedeGateway = Depends(get_excede_gateway),
 ) -> DashboardService:
     return DashboardService(gateway)
-
-
-def get_calendar_service(
-    gateway: ExcedeGateway = Depends(get_excede_gateway),
-) -> CalendarService:
-    return CalendarService(gateway)
 
 
 def get_service_orders_service(
@@ -114,4 +109,18 @@ def get_cached_kiosk_service(
 ) -> CachedKioskService:
     """Get cached kiosk service (use this for API endpoints!)"""
     return CachedKioskService(kiosk_service, cache_service)
+
+
+def get_part_management_service(
+    sdk: SdkExcedeClient = Depends(get_excede_sdk),
+) -> PartManagementService:
+    """Get part management service for parts operations"""
+    return PartManagementService(sdk)
+
+
+def get_sales_report_service(
+    gateway: ExcedeGateway = Depends(get_excede_gateway),
+) -> SalesReportService:
+    """Get sales report service for generating commission reports"""
+    return SalesReportService(gateway)
 

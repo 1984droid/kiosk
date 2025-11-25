@@ -1,0 +1,48 @@
+{
+  "$schema": "branch_goals_schema",
+  "description": "Branch weekly goals for billed service analytics. Break-even is minimum required, profit goal is the target.",
+  "branches": {
+    "120": {
+      "name": "Branch 120",
+      "weekly_labor_break_even": 2847.91,
+      "weekly_labor_goal": 5400,
+      "weekly_total_break_even": 2847.91,
+      "weekly_total_goal": 5700
+    },
+    "130": {
+      "name": "Branch 130",
+      "weekly_labor_break_even": 25000,
+      "weekly_labor_goal": 34560,
+      "weekly_total_break_even": 25000,
+      "weekly_total_goal": 42000
+    },
+    "140": {
+      "name": "Branch 140",
+      "weekly_labor_break_even": 26078.75,
+      "weekly_labor_goal": 31500,
+      "weekly_total_break_even": 26078.75,
+      "weekly_total_goal": 38500
+    },
+    "170": {
+      "name": "Branch 170",
+      "weekly_labor_break_even": 50570.40,
+      "weekly_labor_goal": 55000,
+      "weekly_total_break_even": 50570.40,
+      "weekly_total_goal": 70000
+    },
+    "190": {
+      "name": "Branch 190",
+      "weekly_labor_break_even": 29213.63,
+      "weekly_labor_goal": 37044,
+      "weekly_total_break_even": 29213.63,
+      "weekly_total_goal": 50000
+    },
+    "199": {
+      "name": "Branch 199",
+      "weekly_labor_break_even": 9500,
+      "weekly_labor_goal": 12000,
+      "weekly_total_break_even": 9500,
+      "weekly_total_goal": 14000
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "api_base_url": "http://localhost:8000",
+
+  "onedrive_csv_folder": "C:\\Users\\Josh\\OneDrive - OurSites\\Advantage Fleet - SALES NUMBERS\\data",
+  "onedrive_excel_file": "C:\\Users\\Josh\\OneDrive - OurSites\\Advantage Fleet - SALES NUMBERS\\SalesRepository.xlsx",
+
+  "local_temp_folder": "C:\\NextGenProjects\\ExcedeBackend\\temp",
+
+  "salesman_csv_name": "sales_by_salesman_history_FACTS.csv",
+  "customer_csv_name": "sales_by_customer_history_FACTS.csv",
+
+  "branch_201": "201",
+  "roles": [612, 620, 626, 631],
+
+  "cleanup_temp_files": true
+}

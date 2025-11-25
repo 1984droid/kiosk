@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api.v1 import dashboard, calendar, service_orders, meta, wip_page, batch_ro, wip, kiosk
+from app.api.v1 import dashboard, service_orders, meta, wip_page, batch_ro, wip, kiosk, part_management, sales_reports, billed_analytics
 from app.core.config import get_api_settings
 
 # Configure logging
@@ -107,12 +107,6 @@ def create_app() -> FastAPI:
     )
 
     app.include_router(
-        calendar.router,
-        prefix="/api/v1/calendar",
-        tags=["calendar"],
-    )
-
-    app.include_router(
         service_orders.router,
         prefix="/api/v1/service-orders",
         tags=["service-orders"],
@@ -134,6 +128,24 @@ def create_app() -> FastAPI:
         kiosk.router,
         prefix="/api/v1/kiosk",
         tags=["kiosk"],
+    )
+
+    app.include_router(
+        part_management.router,
+        prefix="/api/v1",
+        tags=["parts"],
+    )
+
+    app.include_router(
+        sales_reports.router,
+        prefix="/api/v1",
+        tags=["sales-reports"],
+    )
+
+    app.include_router(
+        billed_analytics.router,
+        prefix="/api/v1",
+        tags=["billed-analytics"],
     )
 
     # WIP page router (UI)
