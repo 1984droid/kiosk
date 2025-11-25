@@ -371,15 +371,11 @@ class ExcedeGateway:
                 logger.debug("Result payload: %r", result)
                 break
 
+            # If no results, we've reached the end
             if not page_rows:
                 break
 
             all_rows.extend(page_rows)
-
-            # If we got fewer results than the page size, we've reached the end
-            if len(page_rows) < page_size:
-                break
-
             current_skip += page_size
 
         logger.info(f"Fetched {len(all_rows)} total service order headers across {(current_skip // page_size) + 1} pages")

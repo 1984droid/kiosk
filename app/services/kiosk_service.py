@@ -227,13 +227,15 @@ def _calculate_weekly_stats(emp_id: str, punches: list, completed_items: list, o
         stats = daily_stats[day_date]
         efficiency = (stats['billed'] / stats['clocked'] * 100) if stats['clocked'] > 0 else 0.0
         hours_on_jobs = stats.get('on_jobs', 0.0)
+        non_job_time = max(0.0, stats['clocked'] - hours_on_jobs)
 
         result.append(TechnicianDayStats(
             date=day_date,
             hours_clocked=round(stats['clocked'], 2),
             hours_billed=round(stats['billed'], 2),
             efficiency_pct=round(efficiency, 1),
-            hours_on_jobs=round(hours_on_jobs, 2),  # NEW
+            hours_on_jobs=round(hours_on_jobs, 2),
+            non_job_time=round(non_job_time, 2),
         ))
 
     return result
