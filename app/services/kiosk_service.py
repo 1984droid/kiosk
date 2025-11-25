@@ -85,6 +85,7 @@ def _calculate_weekly_stats(emp_id: str, punches: list, completed_items: list, o
         daily_stats[day_date] = {
             'clocked': 0.0,
             'billed': 0.0,
+            'on_jobs': 0.0,  # NEW: total time on Shop-Floor (365) punches
         }
 
     # Calculate clocked hours per day from punches
@@ -1085,27 +1086,28 @@ class KioskService:
 
         total_techs = len(technicians)
 
-        # Determine jobs limit based on tech count (dynamic layout)
-        # 1-4 techs: 1 row, 20 jobs TOTAL (10 per column)
-        # 5-8 techs: 2 rows, 10 jobs TOTAL (5 per column)
-        # 9-12 techs: 3 rows, 6 jobs TOTAL (3 per column)
-        # 13+ techs: 4 rows, 6 jobs TOTAL (3 per column)
-        if total_techs <= 4:
-            jobs_limit = 20
-        elif total_techs <= 8:
-            jobs_limit = 10
-        else:
-            jobs_limit = 6
-
-        # Apply jobs limit to all technicians
-        for tech in technicians:
-            tech.week_jobs = tech.week_jobs[:jobs_limit]
-
+        # Paginate first
         total_pages = (total_techs + page_size - 1) // page_size if total_techs > 0 else 1
         start_idx = (page - 1) * page_size
         end_idx = start_idx + page_size
         paginated_techs = technicians[start_idx:end_idx]
         has_more = end_idx < total_techs
+
+        # Determine jobs limit based on VISIBLE tech count on this page (dynamic layout)
+        # 1-4 techs visible: 1 row, 20 jobs TOTAL (10 per column)
+        # 5-8 techs visible: 2 rows, 10 jobs TOTAL (5 per column)
+        # 9-12 techs visible: 3 rows, 6 jobs TOTAL (3 per column)
+        visible_techs = len(paginated_techs)
+        if visible_techs <= 4:
+            jobs_limit = 20
+        elif visible_techs <= 8:
+            jobs_limit = 10
+        else:
+            jobs_limit = 4
+
+        # Apply jobs limit to only the visible technicians on this page
+        for tech in paginated_techs:
+            tech.week_jobs = tech.week_jobs[:jobs_limit]
 
         return TechnicianGridView(
             branch_id=branch_id,
