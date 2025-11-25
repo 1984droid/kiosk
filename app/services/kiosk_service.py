@@ -142,6 +142,49 @@ def _calculate_weekly_stats(emp_id: str, punches: list, completed_items: list, o
     if punch_type_counts:
         logger.debug(f"Emp {emp_id} punch types: {punch_type_counts}, filtered attendance punches: {filtered_count}")
 
+    # Calculate job hours per day from Shop-Floor (365) punches
+    shop_floor_count = 0
+
+    for punch in punches:
+        itm_typ = getattr(punch, 'itm_typ', None)
+        if itm_typ != SHOP_FLOOR_PUNCH_TYPE:
+            continue  # Only count Shop-Floor punches
+
+        shop_floor_count += 1
+
+        start = _get_attr(punch, 'date_start', None)
+        end = _get_attr(punch, 'date_end', None)
+
+        if not start:
+            continue
+
+        punch_date = start.date() if hasattr(start, 'date') else start
+        if isinstance(punch_date, datetime):
+            punch_date = punch_date.date()
+
+        if punch_date not in daily_stats:
+            continue
+
+        if start.tzinfo is None:
+            start = start.replace(tzinfo=timezone.utc)
+
+        if end:
+            if end.tzinfo is None:
+                end = end.replace(tzinfo=timezone.utc)
+            hours = (end - start).total_seconds() / 3600
+        else:
+            # Currently punched in on a job (only applies to today)
+            if punch_date == today:
+                now = datetime.now(timezone.utc)
+                hours = (now - start).total_seconds() / 3600
+            else:
+                hours = 0.0
+
+        daily_stats[punch_date]['on_jobs'] += hours
+
+    if shop_floor_count > 0:
+        logger.debug(f"Emp {emp_id} processed {shop_floor_count} shop-floor punches for on_jobs time")
+
     # Calculate billed hours per day from completed items
     # Use date_update to credit the technician for the day they completed it
     completed_count = 0
@@ -183,12 +226,14 @@ def _calculate_weekly_stats(emp_id: str, punches: list, completed_items: list, o
     for day_date in sorted(daily_stats.keys()):
         stats = daily_stats[day_date]
         efficiency = (stats['billed'] / stats['clocked'] * 100) if stats['clocked'] > 0 else 0.0
+        hours_on_jobs = stats.get('on_jobs', 0.0)
 
         result.append(TechnicianDayStats(
             date=day_date,
             hours_clocked=round(stats['clocked'], 2),
             hours_billed=round(stats['billed'], 2),
             efficiency_pct=round(efficiency, 1),
+            hours_on_jobs=round(hours_on_jobs, 2),  # NEW
         ))
 
     return result
