@@ -1,0 +1,35 @@
+# Django v3 - Complete Backend
+
+# Core Framework
+Django>=5.1.0
+djangorestframework>=3.15.0
+django-cors-headers>=4.5.0
+
+# Database (SQLite for dev, can use PostgreSQL later)
+# No extra driver needed for SQLite
+
+# Background Tasks
+celery>=5.6.0
+django-celery-beat>=2.7.0
+redis>=5.2.0
+
+# Excede SDK (from parent project)
+# We'll use the existing excede_sdk via sys.path
+
+# Environment variables
+python-dotenv>=1.0.0
+
+# API Documentation
+drf-spectacular>=0.27.0
+
+# Development
+django-extensions>=3.2.0
+ipython>=8.30.0
+
+# Testing
+pytest>=8.3.0
+pytest-django>=4.9.0
+factory-boy>=3.3.0
+
+# Code Quality
+ruff>=0.8.0
