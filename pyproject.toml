@@ -3,15 +3,15 @@ requires = ["setuptools>=65", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "excede-sdk"
-version = "0.1.0"
-description = "Clean, minimal Excede SDK core (auth + HTTP + generated models)"
+name = "excede-backend"
+version = "2.0.0"
+description = "FastAPI backend for Excede service order management, kiosk dashboards, and business analytics"
 readme = "README.md"
 requires-python = ">=3.13"
 license = { text = "Proprietary" }
 
 authors = [
-  { name = "Josh Vanderlaan" }
+  { name = "Josh Vanderlaan", email = "joshv@advfleet.com" }
 ]
 
 dependencies = [
@@ -33,15 +33,19 @@ dev = [
   "types-requests",
 ]
 
-# Extra for running the FastAPI API that sits on top of this SDK
+# API dependencies
 api = [
   "fastapi>=0.121.0,<0.122.0",
   "uvicorn[standard]>=0.38.0,<0.39.0",
+  "gunicorn>=21.0",
+  "redis>=5.0",
+  "reportlab>=4.0",
+  "jinja2>=3.1",
 ]
 
 [project.urls]
-Homepage = "https://example.com" # change/remove as needed
-Repository = "https://example.com/your-repo" # change/remove as needed
+Homepage = "https://github.com/your-org/excede-backend"
+Issues = "https://github.com/your-org/excede-backend/issues"
 
 [tool.setuptools.packages.find]
 where = ["."]
