@@ -230,6 +230,7 @@ class SalesReportResponse(BaseModel):
     period_end: str
     employee_count: int
     row_count: int
+    customer_count: Optional[int] = Field(None, description="Number of unique customers (only for customer report)")
     output_path: Optional[str] = None
     promoted: bool = False
     errors: List[str] = Field(default_factory=list)

@@ -1,11 +1,11 @@
 {
-  "_comment": "Configuration for daily sales report workflow",
-  "_instructions": "Copy this file to 'daily_sales_report.json' and update the paths for your environment",
-
   "api_base_url": "http://localhost:8000",
 
-  "onedrive_csv_folder": "C:\\Users\\YourUsername\\OneDrive\\ExcedeSalesReports\\CSV",
-  "onedrive_excel_file": "C:\\Users\\YourUsername\\OneDrive\\ExcedeSalesReports\\SalesDashboard.xlsx",
+  "onedrive_csv_folder": "C:\\Users\\Josh\\OneDrive - OurSites\\Advantage Fleet - SALES NUMBERS\\data",
+  "onedrive_excel_file": "C:\\Users\\Josh\\OneDrive - OurSites\\Advantage Fleet - SALES NUMBERS\\SalesRepository.xlsx",
+
+  "_comment": "Configuration for daily sales report workflow",
+  "_instructions": "Copy this file to 'daily_sales_report.json' and update the paths for your environment",
 
   "local_temp_folder": "C:\\NextGenProjects\\ExcedeBackend\\temp",
 
@@ -27,7 +27,7 @@
   "_folder_structure_example": {
     "onedrive_root": "C:\\Users\\YourUsername\\OneDrive\\ExcedeSalesReports",
     "csv_subfolder": "CSV",
-    "excel_file": "SalesDashboard.xlsx"
+    "excel_file": "sales_repository.xlsx (one folder up from CSV folder)"
   },
 
   "_setup_instructions": [

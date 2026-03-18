@@ -12,6 +12,7 @@ excede_sdk.egg-info/requires.txt
 excede_sdk.egg-info/top_level.txt
 excede_sdk/excede_api_client/__init__.py
 excede_sdk/excede_api_client/client.py
+excede_sdk/excede_api_client/errors.py
 excede_sdk/excede_api_client/types.py
 excede_sdk/excede_api_client/api/__init__.py
 excede_sdk/excede_api_client/api/accounting_bank/__init__.py
@@ -1990,3 +1991,4 @@ excede_sdk/excede_api_client/models/vhvinpic.py
 excede_sdk/excede_api_client/models/vhvinpic_db_search_result.py
 excede_sdk/excede_api_client/models/vhvintxt.py
 excede_sdk/excede_api_client/models/vhvintxt_db_search_result.py
+tests/test_redis.py

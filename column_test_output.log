@@ -1,0 +1,148 @@
+INFO:__main__:================================================================================
+INFO:__main__:FINDING TEST VEHICLE...
+INFO:__main__:================================================================================
+2025-11-26 14:19:44,432 [DEBUG] [excede_sdk.excede_sdk.auth] Requesting new token from https://10335.procedesoftware.com/ExcedeAPI/api/token (client_id='E7EC45BB-D5D4-4154-ACFB-9584BD00F890', tenant_id='', branch_id='101', subject_type='Employee', subject='APIAPPS', alternate_subject='APIAPPS')
+INFO:httpx:HTTP Request: POST https://10335.procedesoftware.com/ExcedeAPI/api/token "HTTP/1.1 200 OK"
+2025-11-26 14:19:44,735 [INFO] [excede_sdk.excede_sdk.auth] Obtained new token; expires at 2025-11-26 20:19:46.480921+00:00 (raw='2025-11-26T15:19:46.4809213-05:00')
+INFO:httpx:HTTP Request: POST https://10335.procedesoftware.com/ExcedeAPI/api/search/vehicle "HTTP/1.1 200 OK"
+INFO:__main__:\u2713 Found test vehicle: 100000
+INFO:__main__:\u2713 Baseline response size: 2,834 bytes
+INFO:__main__:\u2713 Baseline has 178 attributes
+INFO:__main__:
+================================================================================
+INFO:__main__:RUNNING COLUMN SELECTION TESTS...
+INFO:__main__:================================================================================
+
+INFO:__main__:TEST 1/14: includes=['Id', 'Vin', 'Make', 'Model']
+INFO:__main__:--------------------------------------------------------------------------------
+INFO:httpx:HTTP Request: POST https://10335.procedesoftware.com/ExcedeAPI/api/search/vehicle "HTTP/1.1 500 Internal Server Error"
+ERROR:__main__:  \u2717 ERROR: 'builtin_function_or_method' object is not subscriptable
+INFO:__main__:
+INFO:__main__:TEST 2/14: includes=['id', 'vin', 'make', 'model']
+INFO:__main__:--------------------------------------------------------------------------------
+INFO:httpx:HTTP Request: POST https://10335.procedesoftware.com/ExcedeAPI/api/search/vehicle "HTTP/1.1 500 Internal Server Error"
+ERROR:__main__:  \u2717 ERROR: 'builtin_function_or_method' object is not subscriptable
+INFO:__main__:
+INFO:__main__:TEST 3/14: includes=['id', 'vin', 'make', 'model', 'model_year']
+INFO:__main__:--------------------------------------------------------------------------------
+INFO:httpx:HTTP Request: POST https://10335.procedesoftware.com/ExcedeAPI/api/search/vehicle "HTTP/1.1 500 Internal Server Error"
+ERROR:__main__:  \u2717 ERROR: 'builtin_function_or_method' object is not subscriptable
+INFO:__main__:
+INFO:__main__:TEST 4/14: includes=['Id', 'Vin', 'Make', 'Model', 'ModelYear']
+INFO:__main__:--------------------------------------------------------------------------------
+INFO:httpx:HTTP Request: POST https://10335.procedesoftware.com/ExcedeAPI/api/search/vehicle "HTTP/1.1 500 Internal Server Error"
+ERROR:__main__:  \u2717 ERROR: 'builtin_function_or_method' object is not subscriptable
+INFO:__main__:
+INFO:__main__:TEST 5/14: where with '$select=Id,Vin,Make,Model'
+INFO:__main__:--------------------------------------------------------------------------------
+INFO:httpx:HTTP Request: POST https://10335.procedesoftware.com/ExcedeAPI/api/search/vehicle "HTTP/1.1 500 Internal Server Error"
+ERROR:__main__:  \u2717 ERROR: 'builtin_function_or_method' object is not subscriptable
+INFO:__main__:
+INFO:__main__:TEST 6/14: includes=['Id,Vin,Make,Model'] (single string)
+INFO:__main__:--------------------------------------------------------------------------------
+INFO:httpx:HTTP Request: POST https://10335.procedesoftware.com/ExcedeAPI/api/search/vehicle "HTTP/1.1 500 Internal Server Error"
+ERROR:__main__:  \u2717 ERROR: 'builtin_function_or_method' object is not subscriptable
+INFO:__main__:
+INFO:__main__:TEST 7/14: where='Id eq X&$select=Id,Vin,Make,Model'
+INFO:__main__:--------------------------------------------------------------------------------
+INFO:httpx:HTTP Request: POST https://10335.procedesoftware.com/ExcedeAPI/api/search/vehicle "HTTP/1.1 500 Internal Server Error"
+ERROR:__main__:  \u2717 ERROR: 'builtin_function_or_method' object is not subscriptable
+INFO:__main__:
+INFO:__main__:TEST 8/14: order_by='Id&$select=Id,Vin,Make,Model'
+INFO:__main__:--------------------------------------------------------------------------------
+INFO:httpx:HTTP Request: POST https://10335.procedesoftware.com/ExcedeAPI/api/search/vehicle "HTTP/1.1 500 Internal Server Error"
+ERROR:__main__:  \u2717 ERROR: 'builtin_function_or_method' object is not subscriptable
+INFO:__main__:
+INFO:__main__:TEST 9/14: includes=['Id'] (single field)
+INFO:__main__:--------------------------------------------------------------------------------
+INFO:httpx:HTTP Request: POST https://10335.procedesoftware.com/ExcedeAPI/api/search/vehicle "HTTP/1.1 500 Internal Server Error"
+ERROR:__main__:  \u2717 ERROR: 'builtin_function_or_method' object is not subscriptable
+INFO:__main__:
+INFO:__main__:TEST 10/14: includes=[] (empty list)
+INFO:__main__:--------------------------------------------------------------------------------
+INFO:httpx:HTTP Request: POST https://10335.procedesoftware.com/ExcedeAPI/api/search/vehicle "HTTP/1.1 200 OK"
+INFO:__main__:  \u2713 Response size: 2,830 bytes (0.1% reduction)
+INFO:__main__:  \u2713 Non-None fields: 136
+INFO:__main__:  \u2713 Has Id: True, Vin: True, Make: True, Model: True
+INFO:__main__:
+INFO:__main__:TEST 11/14: includes=['COCUS'] (navigation property)
+INFO:__main__:--------------------------------------------------------------------------------
+INFO:httpx:HTTP Request: POST https://10335.procedesoftware.com/ExcedeAPI/api/search/vehicle "HTTP/1.1 500 Internal Server Error"
+ERROR:__main__:  \u2717 ERROR: 'builtin_function_or_method' object is not subscriptable
+INFO:__main__:
+INFO:__main__:TEST 12/14: includes=['ID', 'VIN', 'MAKE', 'MODEL'] (uppercase)
+INFO:__main__:--------------------------------------------------------------------------------
+INFO:httpx:HTTP Request: POST https://10335.procedesoftware.com/ExcedeAPI/api/search/vehicle "HTTP/1.1 500 Internal Server Error"
+ERROR:__main__:  \u2717 ERROR: 'builtin_function_or_method' object is not subscriptable
+INFO:__main__:
+INFO:__main__:TEST 13/14: includes=['VHVIN.Id', 'VHVIN.Vin']
+INFO:__main__:--------------------------------------------------------------------------------
+INFO:httpx:HTTP Request: POST https://10335.procedesoftware.com/ExcedeAPI/api/search/vehicle "HTTP/1.1 500 Internal Server Error"
+ERROR:__main__:  \u2717 ERROR: 'builtin_function_or_method' object is not subscriptable
+INFO:__main__:
+INFO:__main__:TEST 14/14: includes with 20 fields
+INFO:__main__:--------------------------------------------------------------------------------
+INFO:httpx:HTTP Request: POST https://10335.procedesoftware.com/ExcedeAPI/api/search/vehicle "HTTP/1.1 500 Internal Server Error"
+ERROR:__main__:  \u2717 ERROR: 'builtin_function_or_method' object is not subscriptable
+INFO:__main__:
+INFO:__main__:
+================================================================================
+INFO:__main__:SUMMARY REPORT
+INFO:__main__:================================================================================
+INFO:__main__:Baseline size: 2,834 bytes
+
+INFO:__main__:Results sorted by data reduction:
+INFO:__main__:--------------------------------------------------------------------------------
+INFO:__main__:\u2192 includes=[] (empty list)
+INFO:__main__:   Size: 2,830 bytes (0.1% reduction)
+INFO:__main__:   Non-None fields: 136
+INFO:__main__:   Has requested fields: True
+INFO:__main__:
+INFO:__main__:
+Failed tests:
+INFO:__main__:--------------------------------------------------------------------------------
+INFO:__main__:\u2717 includes=['Id', 'Vin', 'Make', 'Model']
+INFO:__main__:   Error: 'builtin_function_or_method' object is not subscriptable
+INFO:__main__:
+INFO:__main__:\u2717 includes=['id', 'vin', 'make', 'model']
+INFO:__main__:   Error: 'builtin_function_or_method' object is not subscriptable
+INFO:__main__:
+INFO:__main__:\u2717 includes=['id', 'vin', 'make', 'model', 'model_year']
+INFO:__main__:   Error: 'builtin_function_or_method' object is not subscriptable
+INFO:__main__:
+INFO:__main__:\u2717 includes=['Id', 'Vin', 'Make', 'Model', 'ModelYear']
+INFO:__main__:   Error: 'builtin_function_or_method' object is not subscriptable
+INFO:__main__:
+INFO:__main__:\u2717 where with '$select=Id,Vin,Make,Model'
+INFO:__main__:   Error: 'builtin_function_or_method' object is not subscriptable
+INFO:__main__:
+INFO:__main__:\u2717 includes=['Id,Vin,Make,Model'] (single string)
+INFO:__main__:   Error: 'builtin_function_or_method' object is not subscriptable
+INFO:__main__:
+INFO:__main__:\u2717 where='Id eq X&$select=Id,Vin,Make,Model'
+INFO:__main__:   Error: 'builtin_function_or_method' object is not subscriptable
+INFO:__main__:
+INFO:__main__:\u2717 order_by='Id&$select=Id,Vin,Make,Model'
+INFO:__main__:   Error: 'builtin_function_or_method' object is not subscriptable
+INFO:__main__:
+INFO:__main__:\u2717 includes=['Id'] (single field)
+INFO:__main__:   Error: 'builtin_function_or_method' object is not subscriptable
+INFO:__main__:
+INFO:__main__:\u2717 includes=['COCUS'] (navigation property)
+INFO:__main__:   Error: 'builtin_function_or_method' object is not subscriptable
+INFO:__main__:
+INFO:__main__:\u2717 includes=['ID', 'VIN', 'MAKE', 'MODEL'] (uppercase)
+INFO:__main__:   Error: 'builtin_function_or_method' object is not subscriptable
+INFO:__main__:
+INFO:__main__:\u2717 includes=['VHVIN.Id', 'VHVIN.Vin']
+INFO:__main__:   Error: 'builtin_function_or_method' object is not subscriptable
+INFO:__main__:
+INFO:__main__:\u2717 includes with 20 fields
+INFO:__main__:   Error: 'builtin_function_or_method' object is not subscriptable
+INFO:__main__:
+INFO:__main__:================================================================================
+INFO:__main__:\u26a0\ufe0f  NO SIGNIFICANT REDUCTION FOUND
+INFO:__main__:================================================================================
+INFO:__main__:The 'includes' parameter may be for navigation properties ($expand)
+INFO:__main__:not column selection ($select). Excede API may not support $select.
+INFO:__main__:================================================================================

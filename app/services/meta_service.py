@@ -32,7 +32,7 @@ class MetaService:
         # Make sure all caches are defined here
         self._branches_cache: Optional[_CacheEntry[Branch]] = None
         self._employees_cache: Optional[_CacheEntry[Employee]] = None
-        self._statuses_cache: Optional[_CacheEntry[StatusCode]] = None
+        # Note: Status lookups now use COLOOKUP directly via ExcedeGateway cache
 
     # ------------------------------------------------------------------ #
     # Helpers
@@ -158,27 +158,40 @@ class MetaService:
         return by_id.get(emp_id)
 
     # ------------------------------------------------------------------ #
-    # Status codes (placeholder; you can wire Excede here if it exists)
+    # Universal COLOOKUP label resolver (all codes use same flat table)
     # ------------------------------------------------------------------ #
 
-    def get_statuses(self) -> List[StatusCode]:
-        if self._is_valid(self._statuses_cache):
-            return self._statuses_cache.value
+    def get_label(self, code: int | None) -> str | None:
+        """
+        Get label from COLOOKUP for any code (universal lookup).
 
-        statuses = [
-            StatusCode(code=752, label="In Progress"),
-            StatusCode(code=800, label="Closed"),
-            # add more as needed
-        ]
+        COLOOKUP is a flat table where every code has one meaning across Excede.
+        Examples:
+            - 753 -> "Open" (service order status)
+            - 311 -> "Used" (vehicle condition)
+            - 335 -> "In Stock" (vehicle status)
 
-        self._statuses_cache = _CacheEntry(
-            value=statuses,
-            expires_at=datetime.utcnow() + self._ttl,
-        )
-        return statuses
+        Args:
+            code: Any code to look up in COLOOKUP.Id
 
+        Returns:
+            Label from COLOOKUP.Des1 or None if not found
+        """
+        if code is None:
+            return None
+
+        return self._gateway.get_colookup_label(code)
+
+    # Legacy aliases for backward compatibility
     def status_label_for(self, code: int) -> str:
-        for s in self.get_statuses():
-            if s.code == code:
-                return s.label
-        return f"Status {code}"
+        """Get service order status label (alias for get_label with fallback)"""
+        label = self.get_label(code)
+        return label if label else f"Status {code}"
+
+    def get_vehicle_condition_label(self, condition_code: int | None) -> str | None:
+        """Get vehicle condition label (alias for get_label)"""
+        return self.get_label(condition_code)
+
+    def get_vehicle_status_label(self, status_code: int | None) -> str | None:
+        """Get vehicle status label (alias for get_label)"""
+        return self.get_label(status_code)

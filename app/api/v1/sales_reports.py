@@ -11,7 +11,7 @@ from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException, Query, BackgroundTasks
 
-from app.deps import get_sales_report_service
+from app.deps import get_sales_report_service, get_sales_workflow_service
 from app.schemas.sales_report import (
     SalesReportRequest,
     SalesReportResponse,
@@ -19,6 +19,7 @@ from app.schemas.sales_report import (
     SalesByCustomerRow,
 )
 from app.services.sales_report_service import SalesReportService
+from app.services.sales_report_workflow_service import SalesReportWorkflowService
 from app.services.file_promotion_service import FilePromotionService
 
 logger = logging.getLogger(__name__)
@@ -193,12 +194,14 @@ async def generate_sales_by_customer_report(
                 logger.error(f"Failed to auto-promote file: {e}")
 
         unique_emps = len(set(row.emp_id for row in rows))
+        unique_customers = len(set(row.bill_cus_id for row in rows))
 
         return SalesReportResponse(
             report_type="customer",
             period_start=request.start_date.strftime('%Y-%m-%d'),
             period_end=request.end_date.strftime('%Y-%m-%d'),
             employee_count=unique_emps,
+            customer_count=unique_customers,
             row_count=len(rows),
             output_path=str(written_path),
             promoted=promoted,
@@ -292,4 +295,94 @@ async def list_pending_reports(
         raise HTTPException(
             status_code=500,
             detail=f"Failed to list pending files: {str(e)}"
+        )
+
+
+@router.post("/workflow/daily")
+async def run_daily_workflow(
+    background_tasks: BackgroundTasks,
+    use_yesterday: bool = Query(default=True, description="Use yesterday's data"),
+    run_async: bool = Query(default=True, description="Run in background"),
+    start_date: str = Query(default=None, description="Start date (YYYY-MM-DD) for custom date range"),
+    end_date: str = Query(default=None, description="End date (YYYY-MM-DD) for custom date range"),
+    workflow_service: SalesReportWorkflowService = Depends(get_sales_workflow_service),
+) -> dict:
+    """
+    Run complete daily sales report workflow.
+
+    This workflow:
+    1. Generates salesman and customer CSV reports
+    2. Uploads CSVs to OneDrive
+    3. Downloads Excel workbook from OneDrive
+    4. Refreshes Excel data connections
+    5. Uploads refreshed Excel back to OneDrive
+
+    Configuration is loaded from config/daily_sales_report.json
+
+    Custom date range: Provide both start_date and end_date in YYYY-MM-DD format
+    """
+    try:
+        # Parse custom date range if provided
+        start_date_override = None
+        end_date_override = None
+
+        if start_date and end_date:
+            try:
+                start_date_override = datetime.strptime(start_date, "%Y-%m-%d")
+                end_date_override = datetime.strptime(end_date, "%Y-%m-%d")
+                logger.info(f"Using custom date range: {start_date} to {end_date}")
+            except ValueError as e:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Invalid date format. Use YYYY-MM-DD: {str(e)}"
+                )
+        elif start_date or end_date:
+            raise HTTPException(
+                status_code=400,
+                detail="Both start_date and end_date must be provided for custom date range"
+            )
+
+        if run_async:
+            # Run in background
+            background_tasks.add_task(
+                workflow_service.run_daily_workflow,
+                target_date=None,
+                use_yesterday=use_yesterday,
+                start_date_override=start_date_override,
+                end_date_override=end_date_override
+            )
+
+            return {
+                "status": "started",
+                "message": "Workflow started in background",
+                "use_yesterday": use_yesterday,
+                "date_range": f"{start_date} to {end_date}" if start_date and end_date else None,
+            }
+        else:
+            # Run synchronously
+            logger.info("Running workflow synchronously...")
+            result = workflow_service.run_daily_workflow(
+                target_date=None,
+                use_yesterday=use_yesterday,
+                start_date_override=start_date_override,
+                end_date_override=end_date_override
+            )
+
+            if result.get("success"):
+                return {
+                    "status": "completed",
+                    "message": "Workflow completed successfully",
+                    "result": result,
+                }
+            else:
+                raise HTTPException(
+                    status_code=500,
+                    detail=f"Workflow failed: {result.get('error')}"
+                )
+
+    except Exception as e:
+        logger.error(f"Failed to run workflow: {e}", exc_info=True)
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to run workflow: {str(e)}"
         )

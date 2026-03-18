@@ -1,0 +1,20 @@
+[2025-12-11 02:30:00] [INFO] Starting monthly sales report workflow
+[2025-12-11 02:30:00] [INFO] Configuration loaded from: C:\NextGenProjects\ExcedeBackend\scripts\..\config\daily_sales_report.json
+[2025-12-11 02:30:00] [INFO] Date range: 2024-12-01 to 2025-12-10
+[2025-12-11 02:30:00] [INFO] Running complete workflow via API (synchronous mode)
+[2025-12-11 02:30:00] [INFO] Calling workflow endpoint: http://localhost:8000/api/v1/reports/sales/workflow/daily?start_date=2024-12-01&end_date=2025-12-10&run_async=false
+[2025-12-11 02:31:09] [SUCCESS] Workflow completed successfully!
+[2025-12-11 02:31:09] [INFO] Duration: 67.1 seconds
+[2025-12-11 02:31:09] [INFO] Date range: 2024-12-01 to 2025-12-10
+[2025-12-11 02:31:09] [INFO] 
+[2025-12-11 02:31:09] [INFO] Salesman report: 104 rows, 8 employees
+[2025-12-11 02:31:09] [INFO] Customer report: 1760 rows, 274 customers
+[2025-12-11 02:31:09] [INFO] 
+[2025-12-11 02:31:09] [INFO] CSV uploaded to OneDrive:
+[2025-12-11 02:31:09] [INFO]   - C:\Users\Josh\OneDrive - OurSites\Advantage Fleet - SALES NUMBERS\data\sales_by_salesman_history_FACTS.csv
+[2025-12-11 02:31:09] [INFO]   - C:\Users\Josh\OneDrive - OurSites\Advantage Fleet - SALES NUMBERS\data\sales_by_customer_history_FACTS.csv
+[2025-12-11 02:31:09] [INFO] 
+[2025-12-11 02:31:09] [INFO] Excel refreshed and uploaded:
+[2025-12-11 02:31:09] [INFO]   - 
+[2025-12-11 02:31:09] [INFO]   - Size:  bytes
+[2025-12-11 02:31:09] [SUCCESS] Workflow completed successfully

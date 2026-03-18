@@ -25,6 +25,12 @@ from excede_sdk.excede_api_client.models.coemplbr_db_search_result import COEMPL
 from excede_sdk.excede_api_client.models.colookup import COLOOKUP
 from excede_sdk.excede_api_client.models.colookup_db_search_result import COLOOKUPDbSearchResult
 
+from excede_sdk.excede_api_client.models.vhvin import VHVIN
+from excede_sdk.excede_api_client.models.vhvin_db_search_result import VHVINDbSearchResult
+
+from excede_sdk.excede_api_client.models.cocus import COCUS
+from excede_sdk.excede_api_client.models.cocus_db_search_result import COCUSDbSearchResult
+
 logger = logging.getLogger(__name__)
 
 
@@ -664,3 +670,270 @@ class ExcedeGateway:
 
         lookup_table = self.get_lookup_table(lookup_name)
         return lookup_table.get(status_code, f"Status {status_code}")
+
+    def get_colookup_label(self, code: int) -> str | None:
+        """
+        Get label directly from COLOOKUP by Id (without Name filtering).
+
+        This is for codes that exist directly in COLOOKUP without a Name group.
+        Example: condition_code=311 -> COLOOKUP.Id=311 -> COLOOKUP.Des1="Used"
+
+        Args:
+            code: The code to look up (COLOOKUP.Id)
+
+        Returns:
+            Label from COLOOKUP.Des1 or None if not found
+        """
+        rows = self.search_company_lookup(where=f'Id eq {code}', limit=1)
+
+        if not rows:
+            return None
+
+        row = rows[0]
+        des1 = getattr(row, 'des_1', None) or getattr(row, 'des1', None)
+
+        if isinstance(des1, (Unset, type(None))):
+            return None
+
+        return str(des1)
+
+    # ------------------------------------------------------------------ #
+    # Vehicles (VHVIN)
+    # ------------------------------------------------------------------ #
+
+    def search_vehicles(
+        self,
+        where: str,
+        includes: list[str] | None = None,
+        order_by: str | None = None,
+        limit: int | None = 200,
+        skip: int | None = None,
+    ) -> List[VHVIN]:
+        """
+        POST /api/search/vehicle
+
+        Search vehicles in the VHVIN table.
+
+        Args:
+            where: OData-style WHERE clause (e.g., 'Id eq "U12345"' or 'CusId eq "C001"')
+            includes: Optional list of navigation properties to include
+            order_by: Optional ORDER BY clause
+            limit: Maximum number of results (default 200)
+            skip: Number of results to skip
+
+        Returns:
+            List of VHVIN records
+
+        Example WHERE clauses:
+            - By unit ID: 'Id eq "U12345"'
+            - By VIN: 'Vin eq "1HGBH41JXMN109186"'
+            - By customer: 'CusId eq "C001"'
+            - By fleet: 'FleetUntId eq "FL-001"'
+        """
+        criteria_kwargs: dict[str, Any] = {
+            "where": where,
+            "order_by": order_by if order_by is not None else UNSET,
+            "limit": limit if limit is not None else UNSET,
+            "skip": skip if skip is not None else UNSET,
+        }
+        if includes:
+            criteria_kwargs["includes"] = includes
+
+        criteria = DbSearchCriteria(**criteria_kwargs)
+
+        logger.debug(f"Searching vehicles with WHERE: {where[:500]}")
+        try:
+            result = self._client.dispatch(
+                "excede_sdk.excede_api_client.api.vehicle.post_api_search_vehicle",
+                body=criteria,
+            )
+        except Exception as e:
+            logger.error(f"Vehicle search EXCEPTION. WHERE: {where[:200]}, Error: {e}")
+            return []
+
+        if result is None:
+            logger.error(f"Vehicle search returned None. WHERE: {where[:200]}")
+            return []
+
+        if isinstance(result, VHVINDbSearchResult):
+            items = result.items
+            if isinstance(items, Unset) or items is None:
+                return []
+            return list(items)
+
+        if isinstance(result, dict):
+            raw_items = result.get("Items") or result.get("items") or []
+            rows: List[VHVIN] = []
+            if isinstance(raw_items, list):
+                for obj in raw_items:
+                    if isinstance(obj, VHVIN):
+                        rows.append(obj)
+                    elif isinstance(obj, dict):
+                        rows.append(VHVIN.from_dict(obj))
+            return rows
+
+        logger.warning(
+            "Unexpected result type from vehicle search: %r",
+            type(result),
+        )
+        logger.debug("Result payload: %r", result)
+        return []
+
+    def get_vehicle_by_id(self, unit_id: str) -> VHVIN | None:
+        """
+        Get a single vehicle by unit ID.
+
+        Args:
+            unit_id: The unit ID (VHVIN.Id)
+
+        Returns:
+            VHVIN record or None if not found
+        """
+        if not unit_id:
+            return None
+
+        try:
+            result = self._client.dispatch(
+                "excede_sdk.excede_api_client.api.vehicle.get_api_vehicle_unt_id",
+                unt_id=unit_id,
+            )
+        except Exception as e:
+            logger.error(f"Failed to get vehicle {unit_id}: {e}")
+            return None
+
+        if isinstance(result, VHVIN):
+            return result
+
+        if isinstance(result, dict):
+            try:
+                return VHVIN.from_dict(result)
+            except Exception as exc:
+                logger.warning("Failed to parse VHVIN dict for %s: %r", unit_id, exc)
+                return None
+
+        logger.warning(
+            "Unexpected result type from vehicle get for %s: %r",
+            unit_id,
+            type(result),
+        )
+        return None
+
+    # ------------------------------------------------------------------ #
+    # Customers (COCUS)
+    # ------------------------------------------------------------------ #
+
+    def search_customers(
+        self,
+        where: str,
+        includes: list[str] | None = None,
+        order_by: str | None = None,
+        limit: int | None = 200,
+        skip: int | None = None,
+    ) -> List[COCUS]:
+        """
+        POST /api/search/customer
+
+        Search customers in the COCUS table.
+
+        Args:
+            where: OData-style WHERE clause (e.g., 'Id eq "C001"' or 'Name contains "Acme"')
+            includes: Optional list of navigation properties to include
+            order_by: Optional ORDER BY clause
+            limit: Maximum number of results (default 200)
+            skip: Number of results to skip
+
+        Returns:
+            List of COCUS records
+
+        Example WHERE clauses:
+            - By customer ID: 'Id eq "C001"'
+            - By name (contains): 'substringof("Acme", Name)'
+            - Active customers: 'Inactive eq 0'
+        """
+        criteria_kwargs: dict[str, Any] = {
+            "where": where,
+            "order_by": order_by if order_by is not None else UNSET,
+            "limit": limit if limit is not None else UNSET,
+            "skip": skip if skip is not None else UNSET,
+        }
+        if includes:
+            criteria_kwargs["includes"] = includes
+
+        criteria = DbSearchCriteria(**criteria_kwargs)
+
+        logger.debug(f"Searching customers with WHERE: {where[:500]}")
+        try:
+            result = self._client.dispatch(
+                "excede_sdk.excede_api_client.api.customer.post_api_search_customer",
+                body=criteria,
+            )
+        except Exception as e:
+            logger.error(f"Customer search EXCEPTION. WHERE: {where[:200]}, Error: {e}")
+            return []
+
+        if result is None:
+            logger.error(f"Customer search returned None. WHERE: {where[:200]}")
+            return []
+
+        if isinstance(result, COCUSDbSearchResult):
+            items = result.items
+            if isinstance(items, Unset) or items is None:
+                return []
+            return list(items)
+
+        if isinstance(result, dict):
+            raw_items = result.get("Items") or result.get("items") or []
+            rows: List[COCUS] = []
+            if isinstance(raw_items, list):
+                for obj in raw_items:
+                    if isinstance(obj, COCUS):
+                        rows.append(obj)
+                    elif isinstance(obj, dict):
+                        rows.append(COCUS.from_dict(obj))
+            return rows
+
+        logger.warning(
+            "Unexpected result type from customer search: %r",
+            type(result),
+        )
+        logger.debug("Result payload: %r", result)
+        return []
+
+    def get_customer_by_id(self, cus_id: str) -> COCUS | None:
+        """
+        Get a single customer by customer ID.
+
+        Args:
+            cus_id: The customer ID (COCUS.Id)
+
+        Returns:
+            COCUS record or None if not found
+        """
+        if not cus_id:
+            return None
+
+        try:
+            result = self._client.dispatch(
+                "excede_sdk.excede_api_client.api.customer.get_api_customer_cus_id",
+                cus_id=cus_id,
+            )
+        except Exception as e:
+            logger.error(f"Failed to get customer {cus_id}: {e}")
+            return None
+
+        if isinstance(result, COCUS):
+            return result
+
+        if isinstance(result, dict):
+            try:
+                return COCUS.from_dict(result)
+            except Exception as exc:
+                logger.warning("Failed to parse COCUS dict for %s: %r", cus_id, exc)
+                return None
+
+        logger.warning(
+            "Unexpected result type from customer get for %s: %r",
+            cus_id,
+            type(result),
+        )
+        return None

@@ -4,6 +4,9 @@
   "onedrive_csv_folder": "C:\\Users\\Josh\\OneDrive - OurSites\\Advantage Fleet - SALES NUMBERS\\data",
   "onedrive_excel_file": "C:\\Users\\Josh\\OneDrive - OurSites\\Advantage Fleet - SALES NUMBERS\\SalesRepository.xlsx",
 
+  "_comment": "Configuration for daily sales report workflow",
+  "_instructions": "Copy this file to 'daily_sales_report.json' and update the paths for your environment",
+
   "local_temp_folder": "C:\\NextGenProjects\\ExcedeBackend\\temp",
 
   "salesman_csv_name": "sales_by_salesman_history_FACTS.csv",
@@ -12,5 +15,27 @@
   "branch_201": "201",
   "roles": [612, 620, 626, 631],
 
-  "cleanup_temp_files": true
+  "cleanup_temp_files": true,
+
+  "_role_definitions": {
+    "612": "Parts 201 + Labor Other (combined)",
+    "620": "Labor Other only",
+    "626": "Parts Other only",
+    "631": "Parts 201 only"
+  },
+
+  "_folder_structure_example": {
+    "onedrive_root": "C:\\Users\\Josh\\OneDrive - OurSites\\Advantage Fleet - SALES NUMBERS",
+    "csv_subfolder": "CSV",
+    "excel_file": "sales_repository.xlsx (one folder up from CSV folder)"
+  },
+
+  "_setup_instructions": [
+    "1. Copy this file to daily_sales_report.json",
+    "2. Update 'onedrive_csv_folder' to your OneDrive CSV folder path",
+    "3. Update 'onedrive_excel_file' to your OneDrive Excel file path",
+    "4. Update 'local_temp_folder' if needed (default is ExcedeBackend/temp)",
+    "5. Make sure your Excel file has data connections that pull from the CSV folder",
+    "6. Run: .\\scripts\\setup_daily_task.ps1 to create the scheduled task"
+  ]
 }

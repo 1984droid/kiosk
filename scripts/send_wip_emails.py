@@ -172,9 +172,9 @@ def main() -> int:
     log("Fetching open service orders...")
 
     if args.accurate_techs:
-        rows = wip_service.fetch_with_accurate_tech_counts(limit=500)
+        rows = wip_service.fetch_with_accurate_tech_counts(limit=500, fetch_all=True)
     else:
-        rows = wip_service.fetch_open_orders_summary(limit=500)
+        rows = wip_service.fetch_open_orders_summary(limit=500, fetch_all=True)
 
     if not rows:
         log("No open service orders found")

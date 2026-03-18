@@ -19,6 +19,8 @@ from app.services.redis_cache_service import RedisCacheService
 from app.services.cached_kiosk_service import CachedKioskService
 from app.services.part_management_service import PartManagementService
 from app.services.sales_report_service import SalesReportService
+from app.services.sales_report_workflow_service import SalesReportWorkflowService
+from app.services.vehicle_history_service import VehicleHistoryService
 
 
 
@@ -138,4 +140,27 @@ def get_sales_report_service(
 ) -> SalesReportService:
     """Get sales report service for generating commission reports"""
     return SalesReportService(gateway)
+
+
+def get_sales_workflow_service(
+    sales_service: SalesReportService = Depends(get_sales_report_service),
+) -> SalesReportWorkflowService:
+    """Get sales workflow service for complete report workflow with Excel refresh"""
+    return SalesReportWorkflowService(sales_service)
+
+
+def get_vehicle_history_service(
+    gateway: ExcedeGateway = Depends(get_excede_gateway),
+    meta: MetaService = Depends(get_meta_service),
+    service_orders: ServiceOrdersService = Depends(get_service_orders_service),
+    cache: RedisCacheService = Depends(get_redis_cache),
+) -> VehicleHistoryService:
+    """
+    Get vehicle history service for service history and cost of ownership analysis.
+
+    Uses Redis cache with:
+    - 1 hour TTL for vehicle/customer lookups
+    - 5 minute TTL for service history queries
+    """
+    return VehicleHistoryService(gateway, meta, service_orders, cache)
 

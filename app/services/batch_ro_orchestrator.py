@@ -220,9 +220,17 @@ class BatchROOrchestrator:
             recon = self._reconcile_invoice(excede_inv, ai_by_invoice.get(excede_inv.invoice_id, []))
             reconciliations.append(recon)
 
-        # NOTE: Cancellation logic removed for performance
-        # We would need to fetch all ROs to find cancellation candidates,
-        # which is too slow (50+ API calls). For now, only handle uploads.
+        # Find ROs that need cancellation (not in Excede statement)
+        # This is now integrated into the sync process
+        excede_invoice_ids = {inv.invoice_id for inv in excede_invoices}
+        logger.info(f"Finding cancellation candidates for customer {customer_id}")
+        logger.info(f"Excede has {len(excede_invoice_ids)} invoices: {excede_invoice_ids}")
+        cancellation_candidates = self._find_ros_to_cancel(customer_id, config, excede_invoice_ids)
+        if cancellation_candidates:
+            logger.info(f"Found {len(cancellation_candidates)} ROs to cancel")
+            reconciliations.extend(cancellation_candidates)
+        else:
+            logger.info(f"No ROs found that need cancellation")
 
         # Calculate counts
         counts = {
@@ -247,6 +255,102 @@ class BatchROOrchestrator:
                 "invoices_searched": len(excede_invoices),
             }
         )
+
+    def _find_ros_to_cancel(
+        self,
+        customer_id: str,
+        config: BatchROConfig,
+        excede_invoice_ids: set[str],
+    ) -> list[InvoiceReconciliation]:
+        """
+        Internal method to find ROs that need cancellation during sync.
+
+        Args:
+            customer_id: Excede customer ID
+            config: Configuration with fleet_id
+            excede_invoice_ids: Set of invoice IDs from Excede statement
+
+        Returns:
+            List of ROs that need cancellation
+        """
+        # Get client name for filtering
+        client_name = self.whitelist.get_client_name(customer_id)
+        if not client_name:
+            logger.warning(f"No client name mapping found for customer {customer_id}, skipping cancellation search")
+            return []
+
+        logger.info(f"Searching for ROs with client name '{client_name}'")
+
+        # Search for ROs with both statuses:
+        # - Status 2 (Awaiting Fleet Approval): Can auto-cancel if not in Excede
+        # - Status 13 (Requires Attention): Find but mark for manual review (don't auto-cancel)
+        cancellation_candidates = []
+
+        for status_id in [2, 13]:  # Awaiting Fleet Approval, Requires Attention
+            status_name = "Awaiting Fleet Approval" if status_id == 2 else "Requires Attention"
+            logger.info(f"Searching ROs with status {status_id} ({status_name})...")
+
+            ros = self.ai.list_repair_orders(
+                fleet_id=config.fleet_id,
+                page_size=50,
+                max_pages=20,  # Limit to prevent timeout
+                status=status_id
+            )
+            logger.info(f"Found {len(ros)} ROs with status {status_id}")
+
+            for ro in ros:
+                # Filter by client name
+                ro_client = ro.get("client")
+                if ro_client != client_name:
+                    logger.debug(f"Skipping RO - client '{ro_client}' != '{client_name}'")
+                    continue
+
+                inv_num = ro.get("invoiceNumber")
+                if not inv_num:
+                    logger.debug(f"Skipping RO - no invoice number")
+                    continue
+
+                logger.debug(f"Checking RO with invoice {inv_num} - in Excede: {inv_num in excede_invoice_ids}")
+
+                # If this invoice is NOT in Excede statement, it's a cancellation candidate
+                if inv_num not in excede_invoice_ids:
+                    # Auto-cancel both Status 2 (Awaiting Fleet Approval) and Status 13 (Requires Attention)
+                    # If it's paid, it's paid - cancel it
+                    if status_id == 2:
+                        reason = "Not in Excede statement (likely paid by CC)"
+                    else:  # status_id == 13
+                        reason = "Not in Excede statement (Status 13 - likely paid by CC or disputed)"
+
+                    logger.info(f"Found cancellation candidate (Status {status_id}): {inv_num}")
+
+                    # Store RO ID
+                    ro_id = ro.get("roId") or ro.get("id")
+                    if ro_id:
+                        ro["_ro_id"] = ro_id
+
+                    # Extract fields
+                    vin = ro.get("vin")
+                    payable_amount = ro.get("payableAmount")
+
+                    cancellation_candidates.append(InvoiceReconciliation(
+                        invoice_id=inv_num,
+                        excede_info=None,
+                        ai_info=AIRepairOrderInfo(
+                            ro_id=ro_id,
+                            invoice_number=inv_num,
+                            status=ro.get("status"),
+                            status_name=ro.get("statusName"),
+                            vin=vin,
+                            payable_amount=payable_amount,
+                            created_at=ro.get("submittedDate") or ro.get("createdDateTime"),
+                        ),
+                        status=InvoiceStatus.NEEDS_CANCEL,
+                        action=ROAction.CANCEL,
+                        reason=reason,
+                    ))
+
+        logger.info(f"Found {len(cancellation_candidates)} ROs that can be auto-cancelled")
+        return cancellation_candidates
 
     def find_cancellation_candidates(
         self,

@@ -18,11 +18,10 @@
       "time": "7:00",
       "description": "Morning Mass Summary",
       "branches": {
-          "120": [""],
-          "130": ["lee@advfleet.com"],
-          "140": ["cade@advfleet.com", "tylerm@advfleet.com"],
-          "170": ["nolyn@advfleet.com", "jenniferv@advfleet.com"],
-          "190": ["nick@advfleet.com", "allen@advfleet.com"],
+          "130": ["lee@advfleet.com", "jackie@advfleet.com"],
+          "140": ["cade@advfleet.com", "kevind@advfleet.com"],
+          "170": ["nolyn@advfleet.com"],
+          "190": ["allen@advfleet.com"],
           "199": ["mikeg@advfleet.com"]
       }
     },

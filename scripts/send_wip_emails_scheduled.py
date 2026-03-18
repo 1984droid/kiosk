@@ -96,7 +96,7 @@ def parse_args():
     parser.add_argument(
         "--mapping",
         type=Path,
-        default=Path("branch_emails_scheduled.json"),
+        default=Path("config/branch_emails_scheduled.json"),
         help="Path to scheduled mapping file",
     )
 
@@ -142,7 +142,7 @@ def send_to_group(
     log(f"Processing branches: {', '.join(str(b) for b in branches)}")
 
     # Fetch data
-    rows = wip_service.fetch_open_orders_summary(limit=500)
+    rows = wip_service.fetch_open_orders_summary(limit=500, fetch_all=True)
     if not rows:
         log("No open service orders found")
         return
