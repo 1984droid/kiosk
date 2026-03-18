@@ -85,7 +85,7 @@ async def refresh_branch_data(
 
         dashboard = kiosk_service.get_shop_floor_dashboard(branch_id=branch_id)
         cache_key = f"shop_floor:branch:{branch_id}"
-        redis_cache.set(cache_key, dashboard, ttl_seconds=86400)
+        redis_cache.set(cache_key, dashboard.model_dump(), ttl_seconds=86400)
 
         elapsed = (datetime.now() - start_time).total_seconds()
         logger.info(f"[{branch_id}] SUCCESS: Cached shop floor dashboard ({elapsed:.1f}s)")
@@ -107,7 +107,7 @@ async def refresh_branch_data(
         analytics = billed_analytics_service.generate_analytics(request)
 
         cache_key = f"billed_analytics:branch:{branch_id}"
-        redis_cache.set(cache_key, analytics, ttl_seconds=86400)
+        redis_cache.set(cache_key, analytics.model_dump(), ttl_seconds=86400)
 
         elapsed = (datetime.now() - start_time).total_seconds()
         logger.info(f"[{branch_id}] SUCCESS: Cached billed analytics ({elapsed:.1f}s)")
