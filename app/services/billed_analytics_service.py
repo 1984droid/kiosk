@@ -329,11 +329,39 @@ class BilledAnalyticsService:
 
         ref_date = request.date_end or date.today()
 
-        # Current week (week containing ref_date)
+        # ========================================================================
+        # OPTIMIZATION: Fetch all orders in ONE API call instead of 15 separate calls
+        # ========================================================================
+        # Calculate the full date range needed (from oldest week to current week)
+        oldest_week_start, _ = self._get_week_bounds(ref_date, weeks_back=request.weeks_back - 1)
         current_start, current_end = self._get_week_bounds(ref_date, weeks_back=0)
-        current_orders = self._fetch_billed_orders(
-            request.branch_id, current_start, current_end, request.include_estimates
+
+        # Single API call to fetch ALL orders for the entire range
+        logger.info(f"Fetching orders from {oldest_week_start} to {current_end} (1 API call instead of {request.weeks_back + 2})")
+        all_orders = self._fetch_billed_orders(
+            request.branch_id, oldest_week_start, current_end, request.include_estimates
         )
+        logger.info(f"Fetched {len(all_orders)} total orders, now filtering in memory")
+
+        # Helper function to filter orders by date range
+        def filter_orders_by_date(orders: List[dict], start: date, end: date) -> List[dict]:
+            """Filter orders where DateInvoice falls within [start, end]."""
+            filtered = []
+            for order in orders:
+                date_invoice = order.get("DateInvoice")
+                if date_invoice:
+                    # Convert to date if datetime
+                    if isinstance(date_invoice, datetime):
+                        invoice_date = date_invoice.date()
+                    else:
+                        invoice_date = date_invoice
+
+                    if start <= invoice_date <= end:
+                        filtered.append(order)
+            return filtered
+
+        # Current week (filter from all_orders)
+        current_orders = filter_orders_by_date(all_orders, current_start, current_end)
         current_breakdown = self._calculate_breakdown(current_orders)
         current_labor_by_type = self._calculate_labor_by_type(current_orders)
         current_daily_breakdown = self._calculate_daily_breakdown(current_orders, current_start, current_end)
@@ -347,11 +375,9 @@ class BilledAnalyticsService:
             daily_breakdown=current_daily_breakdown,
         )
 
-        # Previous week
+        # Previous week (filter from all_orders)
         prev_start, prev_end = self._get_week_bounds(ref_date, weeks_back=1)
-        prev_orders = self._fetch_billed_orders(
-            request.branch_id, prev_start, prev_end, request.include_estimates
-        )
+        prev_orders = filter_orders_by_date(all_orders, prev_start, prev_end)
         prev_breakdown = self._calculate_breakdown(prev_orders)
         prev_labor_by_type = self._calculate_labor_by_type(prev_orders)
         previous_week = PeriodAnalytics(
@@ -363,13 +389,11 @@ class BilledAnalyticsService:
             labor_by_type=prev_labor_by_type,
         )
 
-        # Historical weeks (for week-over-week comparison)
+        # Historical weeks (filter from all_orders)
         weeks: List[PeriodAnalytics] = []
         for i in range(request.weeks_back - 1, -1, -1):  # Reverse to get oldest to newest
             week_start, week_end = self._get_week_bounds(ref_date, weeks_back=i)
-            week_orders = self._fetch_billed_orders(
-                request.branch_id, week_start, week_end, request.include_estimates
-            )
+            week_orders = filter_orders_by_date(all_orders, week_start, week_end)
             week_breakdown = self._calculate_breakdown(week_orders)
             week_labor_by_type = self._calculate_labor_by_type(week_orders)
             week_analytics = PeriodAnalytics(
