@@ -1,0 +1,57 @@
+{
+  "groups": {
+    "daily_teegardin": {
+      "schedule": "daily",
+      "time": "04:55",
+      "description": "Teegardin's Early Bird Summary",
+      "branches": {
+          "120": ["teegardin@advfleet.com"],
+          "130": ["teegardin@advfleet.com"],
+          "140": ["teegardin@advfleet.com"],
+          "170": ["teegardin@advfleet.com"],
+          "190": ["teegardin@advfleet.com"],
+          "199": ["teegardin@advfleet.com"]
+      }
+    },
+    "daily_massmorning": {
+      "schedule": "daily",
+      "time": "7:00",
+      "description": "Morning Mass Summary",
+      "branches": {
+          "130": ["lee@advfleet.com", "jackie@advfleet.com"],
+          "140": ["cade@advfleet.com", "kevind@advfleet.com"],
+          "170": ["nolyn@advfleet.com"],
+          "190": ["allen@advfleet.com"],
+          "199": ["mikeg@advfleet.com"]
+      }
+    },
+    "weekly_monday": {
+      "schedule": "weekly",
+      "day": "Monday",
+      "time": "07:30",
+      "description": "Newman's Bi-Weekly Summary - Monday Morning",
+      "branches": {
+        "120": ["newman@advfleet.com"],
+        "130": ["newman@advfleet.com"],
+        "140": ["newman@advfleet.com"],
+        "170": ["newman@advfleet.com"],
+        "190": ["newman@advfleet.com"],
+        "199": ["newman@advfleet.com"]
+      }
+    },
+    "weekly_thursday": {
+      "schedule": "weekly",
+      "day": "Thursday",
+      "time": "7:30",
+      "description": "Newman's Bi-Weekly Summary - Thursday Morning",
+      "branches": {
+        "120": ["newman@advfleet.com"],
+        "130": ["newman@advfleet.com"],
+        "140": ["newman@advfleet.com"],
+        "170": ["newman@advfleet.com"],
+        "190": ["newman@advfleet.com"],
+        "199": ["newman@advfleet.com"]
+      }
+    }
+  }
+}
