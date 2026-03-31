@@ -14,6 +14,12 @@ from .views import (
     PartsOrderViewSet,
     PartsTransferViewSet,
 )
+from .reporting import (
+    dashboard_stats,
+    revenue_by_period,
+    sales_by_branch,
+    employee_performance,
+)
 
 # Create API router
 router = DefaultRouter()
@@ -29,4 +35,9 @@ router.register(r'parts-transfers', PartsTransferViewSet, basename='parts-transf
 
 urlpatterns = [
     path('', include(router.urls)),
+    # Reporting endpoints
+    path('reporting/dashboard/', dashboard_stats, name='dashboard-stats'),
+    path('reporting/revenue-by-period/', revenue_by_period, name='revenue-by-period'),
+    path('reporting/sales-by-branch/', sales_by_branch, name='sales-by-branch'),
+    path('reporting/employee-performance/', employee_performance, name='employee-performance'),
 ]
