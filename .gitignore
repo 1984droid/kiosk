@@ -63,3 +63,14 @@ coverage.xml
 .mypy_cache/
 .dmypy.json
 dmypy.json
+
+# Build artifacts and archives
+*.tar.gz
+*.zip
+*.egg
+
+# Database files
+*.db
+*.sqlite
+*.sqlite3
+excede_v3.db
